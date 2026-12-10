@@ -1,0 +1,236 @@
+import { create } from 'zustand';
+import { audioManager, hasGermanDeviceVoice, type PlayStep } from '../core/audio';
+import {
+  formatGermanDisplay,
+  getCategoryById,
+  getCategoryMedia,
+  getInstructionAudio,
+  getWordMedia,
+  type InstructionKey,
+} from '../core/content/repository';
+import { database, DEFAULT_SETTINGS } from '../core/database';
+import type { AppSettings, GameStatsSummary, GameType, Word, WordProgress } from '../types';
+
+const INSTRUCTION_TEXT: Partial<Record<InstructionKey, string>> = {
+  greeting: 'Hallo! Was entdecken wir heute?',
+  wo_ist: 'Wo ist',
+  guess_sound_prompt: 'Welches Geräusch hörst du?',
+  match_photos_prompt: 'Finde die gleichen Bilder!',
+  bravo_1: 'Super!',
+  bravo_2: 'Richtig!',
+  bravo_3: 'Toll gemacht!',
+  try_again: 'Versuch es nochmal!',
+  favorites_empty: 'Tippe auf das Herz, um deine Lieblingswörter zu speichern.',
+};
+
+interface AppState {
+  initialized: boolean;
+  favorites: string[];
+  progressMap: Record<string, WordProgress>;
+  gameStats: GameStatsSummary;
+  settings: AppSettings;
+  currentlyPlayingTag: string | null;
+  germanDeviceVoiceAvailable: boolean | null;
+
+  initialize: () => Promise<void>;
+  toggleFavorite: (wordId: string) => Promise<boolean>;
+  isFavorite: (wordId: string) => boolean;
+  playCategoryAudio: (categoryId: string) => Promise<void>;
+  playWordPronunciation: (word: Word, options?: { includeNaturalSound?: boolean; tag?: string }) => Promise<void>;
+  playWordNaturalSound: (word: Word) => Promise<void>;
+  playInstruction: (key: InstructionKey, tag?: string) => Promise<void>;
+  playSteps: (steps: PlayStep[], tag?: string) => Promise<void>;
+  stopAudio: () => void;
+  recordDetailView: (wordId: string) => Promise<void>;
+  recordGameOutcome: (
+    gameType: GameType,
+    targetWordId: string,
+    categoryId: string | null,
+    correct: boolean,
+  ) => Promise<void>;
+  updateSettings: (partial: Partial<AppSettings>) => Promise<void>;
+  resetProgress: () => Promise<void>;
+}
+
+const EMPTY_GAME_STATS: GameStatsSummary = {
+  totalRounds: 0,
+  correctRounds: 0,
+  byGame: {
+    word_adventure: { total: 0, correct: 0 },
+    listen_find: { total: 0, correct: 0 },
+    guess_sound: { total: 0, correct: 0 },
+    match_photos: { total: 0, correct: 0 },
+  },
+};
+
+let audioListenerBound = false;
+
+export const useAppStore = create<AppState>((set, get) => ({
+  initialized: false,
+  favorites: [],
+  progressMap: {},
+  gameStats: EMPTY_GAME_STATS,
+  settings: { ...DEFAULT_SETTINGS },
+  currentlyPlayingTag: null,
+  germanDeviceVoiceAvailable: null,
+
+  initialize: async () => {
+    if (!audioListenerBound) {
+      audioListenerBound = true;
+      audioManager.subscribe((activeTag) => {
+        set({ currentlyPlayingTag: activeTag });
+      });
+    }
+    if (get().initialized) return;
+
+    await database.init();
+    const [favorites, progressMap, gameStats, settings, hasVoice] = await Promise.all([
+      database.getFavorites(),
+      database.getAllProgress(),
+      database.getGameStats(),
+      database.getSettings(),
+      hasGermanDeviceVoice(),
+    ]);
+
+    set({
+      initialized: true,
+      favorites,
+      progressMap,
+      gameStats,
+      settings,
+      germanDeviceVoiceAvailable: hasVoice,
+    });
+  },
+
+  toggleFavorite: async (wordId: string) => {
+    const prev = get().favorites;
+    const exists = prev.includes(wordId);
+    const optimistic = exists ? prev.filter((id) => id !== wordId) : [wordId, ...prev];
+    set({ favorites: optimistic });
+    const result = await database.toggleFavorite(wordId);
+    return result;
+  },
+
+  isFavorite: (wordId: string) => get().favorites.includes(wordId),
+
+  playCategoryAudio: async (categoryId: string) => {
+    const cat = getCategoryById(categoryId);
+    const { audio } = getCategoryMedia(categoryId);
+    const { settings } = get();
+    await audioManager.playSteps(
+      [
+        {
+          kind: 'speech',
+          text: cat?.germanTitle ?? categoryId,
+          fallbackAudio: audio,
+        },
+      ],
+      {
+        speechEngine: settings.speechEngine,
+        rate: settings.audioSpeed,
+        tag: `cat:${categoryId}`,
+      },
+    );
+  },
+
+  playWordPronunciation: async (word: Word, options) => {
+    const media = getWordMedia(word.id);
+    const { settings } = get();
+    const includeNatural =
+      options?.includeNaturalSound ?? (word.hasNaturalSound && settings.autoPlayNaturalSound);
+
+    const steps: PlayStep[] = [
+      {
+        kind: 'speech',
+        text: formatGermanDisplay(word.german.fullName),
+        fallbackAudio: media.pronunciation,
+      },
+    ];
+
+    if (includeNatural && media.naturalSound) {
+      steps.push({ kind: 'audio', source: media.naturalSound, rate: 1.0 });
+    }
+
+    const updated = await database.recordWordExposure(word.id, 'listen');
+    set((state) => ({
+      progressMap: { ...state.progressMap, [word.id]: updated },
+    }));
+
+    await audioManager.playSteps(steps, {
+      speechEngine: settings.speechEngine,
+      rate: settings.audioSpeed,
+      tag: options?.tag ?? `word:${word.id}`,
+    });
+  },
+
+  playWordNaturalSound: async (word: Word) => {
+    if (!word.hasNaturalSound) return;
+    const media = getWordMedia(word.id);
+    if (!media.naturalSound) return;
+    await audioManager.playSteps(
+      [{ kind: 'audio', source: media.naturalSound, rate: 1.0 }],
+      { tag: `sound:${word.id}` },
+    );
+  },
+
+  playInstruction: async (key: InstructionKey, tag?: string) => {
+    const src = getInstructionAudio(key);
+    const text = INSTRUCTION_TEXT[key];
+    const { settings } = get();
+    const steps: PlayStep[] = text
+      ? [{ kind: 'speech', text, fallbackAudio: src }]
+      : [{ kind: 'audio', source: src, rate: 1.0 }];
+    await audioManager.playSteps(steps, {
+      speechEngine: settings.speechEngine,
+      rate: settings.audioSpeed,
+      tag: tag ?? `instr:${key}`,
+    });
+  },
+
+  playSteps: async (steps: PlayStep[], tag?: string) => {
+    const { settings } = get();
+    await audioManager.playSteps(steps, {
+      speechEngine: settings.speechEngine,
+      rate: settings.audioSpeed,
+      tag,
+    });
+  },
+
+  stopAudio: () => {
+    audioManager.stopAll();
+  },
+
+  recordDetailView: async (wordId: string) => {
+    const updated = await database.recordWordExposure(wordId, 'detail');
+    set((state) => ({
+      progressMap: { ...state.progressMap, [wordId]: updated },
+    }));
+  },
+
+  recordGameOutcome: async (gameType, targetWordId, categoryId, correct) => {
+    await database.recordGameResult(gameType, targetWordId, categoryId, correct);
+    if (correct) {
+      const updated = await database.recordWordExposure(targetWordId, 'game_correct');
+      set((state) => ({
+        progressMap: { ...state.progressMap, [targetWordId]: updated },
+      }));
+    }
+    const gameStats = await database.getGameStats();
+    set({ gameStats });
+  },
+
+  updateSettings: async (partial) => {
+    const next = { ...get().settings, ...partial };
+    set({ settings: next });
+    await database.saveSettings(next);
+  },
+
+  resetProgress: async () => {
+    await database.resetAllProgress();
+    set({
+      favorites: [],
+      progressMap: {},
+      gameStats: EMPTY_GAME_STATS,
+    });
+  },
+}));

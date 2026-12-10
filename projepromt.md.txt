@@ -1,0 +1,565 @@
+O halde uygulamanın kimliğini ve mimarisini **Worti** adıyla yeniden oluşturalım. Önceki tasarımdaki çizgi film karakterlerinden ve oyun dünyası estetiğinden uzaklaşalım. Gerçek dünyayı, gerçek fotoğrafları ve gerçek sesleri kullanarak Almanca öğreten bir uygulama yapalım.
+
+Tek bir çocuğun kullanımına yönelik olacağı için sistemi de sadeleştirelim.
+
+- Üyelik ve giriş ekranı olmayacak.
+- Sunucu ve harici veri tabanı zorunluluğu olmayacak.
+- Öğrenme kayıtları cihazda tutulacak.
+- Görseller ve sesler önceden indirilip optimize edilecek.
+- İnternet bağlantısı olmadan kullanılabilecek.
+- Yeni modüller ana kod yapısı değiştirilmeden eklenebilecek.
+- Çocuk, okuma ve yazma bilmeden bütün uygulamayı kullanabilecek.
+
+# **1. Worti — Görsel tasarım kimliği**
+
+# **worti**
+
+Entdecke deine Welt.
+
+Dünyanı keşfet.
+
+\#5197D5
+
+\#E99B45
+
+\#75AB68
+
+\#A68BD0
+
+\#DE8293
+
+Arayüz renkli ve çocuk dostu olacak ancak içeriklerde gerçek fotoğraflar kullanılacak. İnek gerçekten inek, aslan gerçekten aslan, çamaşır makinesi gerçekten çamaşır makinesi olarak gösterilecek.
+
+Fotoğraflar sade, yüksek kaliteli, kolay tanınabilir ve mümkün olduğunca tek bir varlığa odaklanan görsellerden seçilecek.
+
+# **2. Ana sayfa tasarımı**
+
+Ana sayfada iki sütun halinde büyük fotoğraf kartları yer alacak. Çocuk ilgili kategoriye dokunduğunda önce kategorinin Almanca adını duyacak, ardından kategori açılacak.
+
+# **worti**
+
+## **Hallo! Was entdecken wir heute?**
+
+[Red Barn and Grazing Cattle](https://images.openai.com/static-rsc-4/3G3qm6_bPERmjNso3zqJZoWVgs9F2jhOg4u1myf3pe-GcXiCUvQEiQAUEnN0m4t2pu_-_cgGilCfvMeD-tUNDjg4td_Cgt71uNNCfPD15rD-FqWrafD8BlHrP1O0FHAjidJ8AISoGTYswH3K4TaqYj9Jkx7zqXq3cvvQYDrJJZkBI483e99vdbki7AOJdB0z?purpose=inline)
+
+Bauernhof
+
+[Foto Sinar matahari mengalir melalui hutan hijau yang subur. – Gambar Hutan Gratis di Unsplash](https://images.openai.com/static-rsc-4/t0AG6YxdaM1wHHt7P39CB5oVIXqUFG9HX6TMrliPmFQXzUPC_UK9SZea7UOWM4K6x0YygNuSJ4-zvXCn45KtVFCCvYZukdARhNQVvXFYkhAQR-bI7USwRKoONHDpEKg_0O_oeuqRv1MM8I0Avxw2zeSC1by-DYqkO0tcUO5E5V8?purpose=inline)
+
+Wald
+
+[El Niño: Marine heat waves can be disaster for fish and coral | World Economic Forum](https://images.openai.com/static-rsc-4/zhEztK3X3eCDC7oIKVHPlt80ccgqAADhm8gyquSmskIaFPYz9AuU6tHjePnBWVIVBqrIE146OjPTDFnwdQFL7_QgWgXW2I3QjcXwrPA9AMoyC6Fpku2m2F1CluG4Y0Jq0_ldaxTwdFOYC6ZCttP7pm6DlsBnZ26K8BC_Q-Ua4WE?purpose=inline)
+
+Ozean
+
+['Win-win' for wildlife, African farmers stems from partnership | Cornell Chronicle](https://images.openai.com/static-rsc-4/6v4rT5lAbwLR-YN-ggYomCIV-FNpSPxaXgwIoBmIS2BW50mGXEDt9LW1AgArmCsrnyoJhYeWr-_Cel3AZAkcM_zHNR66Egw-OAAKaCT1RTmxcBYMuyCUtrVyG1QzwB5tRTk_Aaphogja5epDDCI8vWeFp7dBkwTb5awVogmdCOM?purpose=inline)
+
+Zoo
+
+[Living room with blue sofa and many potted plants](https://images.openai.com/static-rsc-4/dombVnHVQfCRWhN1IDdG8LTv8sC-JIfgj_DyfWULKP6t23VPQZ0_ryFFTkCiatui085hktRBUWDlamuoRdJiHvJt6SBF5bZjhDGxRFYKQFZ8X2GlSLWW9J1qe8vzbmD8LWErFw4L0Cvfdgm_tCg-ZksXn9huJsolWzyEmXsoKE4WXknVK-lL_xLoZWs0u4RW?purpose=inline)
+
+Zuhause
+
+[More German Deficiencies Than in Vienna: Wels Leads Statistics - VOL.AT](https://images.openai.com/static-rsc-4/NgC-0Ai1-Fz2Km2xMgKQavRNpkBjzOVwNQXQGJGozzWh7XoSLGa72WiiESuOpL9eoxWUMrRM9SYokhfFKY9ezaKq0Oo5y7Ulin48-z5sKXSCe53sOHLptfxyGgmMaJP0NFIaIUbA_A4TgtmfhyP-17QU4TgPfZCpDrIOgBeuKlA?purpose=inline)
+
+Schule
+
+Entdecken
+
+Spielen
+
+Favoriten
+
+Worti ana sayfa konsepti — gerçek fotoğraflarla oluşturulmuş temsili yerleşim.
+
+# **3. Kategori içi öğrenme ekranı**
+
+Örneğin çocuk çiftlik kategorisine girdiğinde doğrudan hayvan fotoğraflarıyla karşılaşacak.
+
+### **Der Bauernhof**
+
+[Ruminating cow in a field, front view full length, showing teeth looking at camera](https://images.openai.com/static-rsc-4/p57N_aKEPtBcsAXXRK4AI8rGbC-o_vE42-O6NixI4Dpk3iPDVMe17SggI3uMy-uVJr5ZSbnV_gny3QECQzTUpachhEezo877cXeGBd28zFMX7NpHyzWyJEAq9pdiM5_9KcrDVEhACBpurUUncJewpv4pxpJl4NDKy5QgtoPCOmi__Tzfm1P9pUcEeWu3ANXR?purpose=inline)
+
+Die Kuh
+
+[Guide för dig som vill köpa häst](https://images.openai.com/static-rsc-4/y3l6CHChtxg9AgfFD8wQAb0KNbew2KrEcx1akrmAV01vG-_pkl5hmlkrQxaqFYF7UkI0IrQsb9qwxS7WjhBOAYd2GvF8xZpBH09bSvypuxrAZgyBKDoIoBZTOi8cz8oGcke_VziNipAM0RMZxUKVN3Nvs5m2Rf5z11edDacGjjM?purpose=inline)
+
+Das Pferd
+
+[Argenta | About Us](https://images.openai.com/static-rsc-4/N_Kg60FbETYP4CRXRo_zJJLdUc6qUFe_ebBnJiCvD-9w4_THWk8DxH-U7beF7LBf2hHqOo2O-nmpU9UqktKFYEY2GmyZMoGYRDA-zg9PrSHo3tGE4X75y4Y-SW4y_FV5jpByY_LbmA4UYGNtycPmnlJPmksQddA2_ly47tOzeRI?purpose=inline)
+
+Das Schaf
+
+[Les programmes pour volaille](https://images.openai.com/static-rsc-4/TBv6SmgEr3pkS4kV3sJkvk-UdvPEFVNkjH7P0lBHoFOtxpn_iZOi0FakvETT_eEgtLVJhNACdoFg-sOxRGvX87iJwQNJLvz-l2UK5GC7Cq0-MERLp8JmhmfBJXJYzj6a5t7Qqgwvi1C4vxnuH2vNid7YfEAymI3qwsZ_P93iHgo?purpose=inline)
+
+Das Huhn
+
+[Piglet graze free on the farm summertime](https://images.openai.com/static-rsc-4/5KyHU-jny8rkPEyVoNEdOWaDYCQlq63TY70BQ4bVNRTqut1UE7BDTCmH6pRkbht1bb7ZjngewuXEUcmbDewbIsUTggpZyKPpZ2BfNKhk5MMphcYo6Ktfsa5PD73QcnZ8F-BGEXS9Cg8yld2yRxwN7SNvz5cLKnNY83PHDvoCxxysuQtYGetf0x0W3TvWf6UQ?purpose=inline)
+
+Das Schwein
+
+[Młoda, Koza, Łąka](https://images.openai.com/static-rsc-4/_6rsr9GIP1k-mO1JeeZ8wQejh9JSIAEZuFHyfuM-7xuKF4miqDwCFxLC1ZevT7vTtuWBTXRom-5X9sxu8xrIGrO7_N0wkOP_JgybHY1RGiRCvYXptfoFRzkLIHP4-jSO2pwOP-9ihR2iS8k6q-LrAp0GcdTu165zK4wSahgKP9M?purpose=inline)
+
+Die Ziege
+
+Çocuk fotoğrafa bir defa dokunduğunda kelime ve varsa doğal sesi oynatılacak. Bunun için farklı bir sayfaya gitmek zorunda kalmayacak. Fotoğrafı büyütmek istediğinde ise detay ekranını açabilecek.
+
+# **4. Varlık detay ekranı**
+
+[DELTA PRINCIPAL PP - HOLÂNDES PRETO E BRANCO (HOLANDA)](https://images.openai.com/static-rsc-4/DRXNNmg58GWbOGgWovByg0CFLnTT6pwYHkejwx5VP5Yv5dzZSxbd9JX6t2V5Mq_9vA7SgGyHMoV6m7sSJ4X9i9UVPRsUf_tZhXJZ6RBUCNSBXxZK9COD60r9ei3cvd0R7PMCMi8Y9haMQ9ut8mSmRavmSe03JEreG7W1wAIhNQ8?purpose=inline)
+
+[loja.crvbrasil.com.br](https://loja.crvbrasil.com.br/semen/touros-de-leite-europeu/holandes-preto-e-branco-holanda/delta-principal-pp-holandes-preto-e-branco-holanda?utm_source=chatgpt.com)
+
+# **Die Kuh**
+
+Wort
+
+Tierlaut
+
+● ○ ○ ○ ○
+
+Ekranın yaklaşık %70'i fotoğrafa ayrılacak. Görselin üzerine gereksiz bilgi, yazı veya efekt eklenmeyecek. Nesnenin kendi sesi yoksa ikinci ses butonu otomatik olarak gizlenecek.
+
+# **5. Modüller ve içerik kapasitesi**
+
+Başlangıçtan itibaren genişletilebilir bir içerik kütüphanesi planlayalım.
+
+| Modül            | Almanca           | Hedef kelime |
+| ---------------- | ----------------- | ------------ |
+| Çiftlik          | Bauernhof         | 25           |
+| Orman            | Wald              | 30           |
+| Okyanus          | Ozean             | 30           |
+| Hayvanat bahçesi | Zoo               | 40           |
+| Evcil hayvanlar  | Haustiere         | 15           |
+| Kuşlar           | Vögel             | 25           |
+| Böcekler         | Insekten          | 20           |
+| Ev eşyaları      | Möbel             | 30           |
+| Beyaz eşyalar    | Haushaltsgeräte   | 20           |
+| Mutfak           | Küche             | 30           |
+| Banyo            | Badezimmer        | 20           |
+| Okul             | Schule            | 25           |
+| Meyveler         | Obst              | 25           |
+| Sebzeler         | Gemüse            | 25           |
+| Yiyecekler       | Lebensmittel      | 30           |
+| İçecekler        | Getränke          | 15           |
+| Taşıtlar         | Fahrzeuge         | 30           |
+| İnşaat araçları  | Baufahrzeuge      | 15           |
+| Oyuncaklar       | Spielzeug         | 25           |
+| Kıyafetler       | Kleidung          | 30           |
+| Vücudumuz        | Körper            | 25           |
+| Aile             | Familie           | 15           |
+| Meslekler        | Berufe            | 30           |
+| Şehir ve yapılar | Stadt und Gebäude | 30           |
+| Doğa             | Natur             | 30           |
+| Hava olayları    | Wetter            | 15           |
+| Renkler          | Farben            | 12           |
+| Şekiller         | Formen            | 12           |
+| Müzik aletleri   | Musikinstrumente  | 20           |
+| Uzay             | Weltall           | 20           |
+| **Toplam**       | **30 modül**      | **709**      |
+
+Bu sayılar hedef içerik kapasitesidir. Bazı kelimeler birden fazla modülde bulunabilir. Bunların fotoğraflarını ve seslerini tekrar depolamak yerine ortak içerik kütüphanesinden kullanacağız.
+
+# **6. Fotoğrafları ve sesleri nereden alacağız?**
+
+Ücretli API'lere bağımlı olmadan büyük bir içerik kütüphanesi oluşturabiliriz.
+
+[image](https://www.google.com/s2/favicons?domain=https://commons.wikimedia.org\&sz=32)
+
+**Wikimedia Commons**
+
+Fotoğraf ve ses
+
+Hayvanlar, bitkiler, nesneler, yapılar, araçlar ve doğal yaşam fotoğrafları için ana kaynağımız olabilir. Her dosyanın lisansı ayrı ayrı kontrol edilmeli.
+
+Birincil fotoğraf kaynağı
+
+[commons.wikimedia.org](https://commons.wikimedia.org/?utm_source=chatgpt.com)&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://commons.wikimedia.org\&sz=32)
+
+Wikimedia Commons
+
+
+
+[image](https://www.google.com/s2/favicons?domain=https://openverse.org\&sz=32)
+
+**Openverse**
+
+Fotoğraf ve ses arama motoru
+
+Açık lisanslı içerikleri farklı platformlardan bulmamızı sağlayacak. Otomatik içerik toplama aracımız için kullanılabilir.\
+[openverse.org](https://openverse.org/?utm_source=chatgpt.com)&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://openverse.org\&sz=32)
+
+Openverse+1
+
+
+
+[image](https://www.google.com/s2/favicons?domain=https://freesound.org\&sz=32)
+
+**Freesound**
+
+Gerçek hayvan ve nesne sesleri
+
+Hayvan sesleri, araba, tren, kapı, elektrikli süpürge, yağmur, rüzgâr ve diğer çevre sesleri için kullanabiliriz.
+
+Birincil efekt kaynağı
+
+[freesound.org](https://freesound.org/?utm_source=chatgpt.com)&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://freesound.org\&sz=32)
+
+Frequently Asked Questions
+
+
+
+[image](https://www.google.com/s2/favicons?domain=https://lingualibre.org\&sz=32)
+
+**Lingua Libre**
+
+İnsan sesiyle kelime telaffuzları
+
+Almanca kelimelerin gerçek konuşmacılar tarafından seslendirildiği kayıtları bulmak için kullanılabilir.\
+[lingualibre.org](https://lingualibre.org/?utm_source=chatgpt.com)&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://commons.wikimedia.org\&sz=32)
+
+Wikimedia Commons+1
+
+
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+**Piper TTS**
+
+Yerel Almanca ses üretimi
+
+Hazır seslendirmesini bulamadığımız kelimeleri bilgisayarımızda oluşturup uygulamaya MP3 olarak ekleyebiliriz. Seçilen Almanca ses modelinin lisansını ayrıca kontrol etmeliyiz.\
+[GitHub — Piper](https://github.com/OHF-Voice/piper1-gpl?utm_source=chatgpt.com)&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub+1
+
+
+
+[image](https://www.google.com/s2/favicons?domain=https://pixabay.com\&sz=32)
+
+**Pixabay**
+
+Alternatif fotoğraf ve ses kaynağı
+
+Diğer kaynaklarda bulunamayan fotoğraf ve sesler için değerlendirilebilir. Açık lisanslı içeriklerle aynı şartlara sahip değildir; yeniden dağıtım kısıtlamaları kontrol edilmelidir.\
+[pixabay.com](https://pixabay.com/?utm_source=chatgpt.com)&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://pixabay.com\&sz=32)
+
+Pixabay
+
+
+
+Lisans konusunda önceliğimiz CC0, kamu malı ve CC BY lisanslı içerikler olsun. Kaynağı veya lisansı belirsiz Google Görseller sonuçlarını doğrudan uygulamaya dahil etmeyelim.
+
+# **7. Otomatik içerik toplama ve optimizasyon motoru**
+
+709 kelimenin fotoğrafını ve sesini manuel olarak indirmek yerine Python ile ayrı bir içerik hazırlama sistemi geliştirelim.
+
+**Almanca kelime veri seti**
+
+709 kelime, kategorileri ve artikelleri
+
+**Otomatik medya arama**
+
+Wikimedia, Openverse ve Freesound
+
+**Lisans doğrulama**
+
+Kaynak adresi, lisans ve eser sahibi
+
+**Dosyaları indirme**
+
+Orijinal fotoğraflar ve sesler
+
+**İçerik kalite kontrolü**
+
+Doğru varlık, çocuklara uygunluk, görsel netlik
+
+**Medya optimizasyonu**
+
+WebP dönüşümü, MP3 sıkıştırma
+
+**Nihai doğrulama**
+
+Eksik dosya, bozuk medya ve tekrar kontrolü
+
+**Worti içerik paketi**
+
+Çevrimdışı kullanıma hazır dosyalar
+
+Bu motor React Native uygulamasından bağımsız çalışacak. Yeni bir kategori eklediğimizde gerekli görsel ve sesleri arayacak, uygun dosyaları hazırlayacak ve insan tarafından onaylandıktan sonra içerik paketine dahil edecek.
+
+# **8. Uygulama boyutu ve performans**
+
+Görsellerin gerçek fotoğraf olması uygulamanın yüzlerce megabayt büyümesini gerektirmiyor. Doğru optimizasyonla oldukça makul bir boyutta kalabiliriz.
+
+| Dosya türü                | Optimizasyon hedefi   |
+| ------------------------- | --------------------- |
+| Kategori kapak görselleri | 800 px WebP           |
+| Varlık fotoğrafları       | 800–1024 px WebP      |
+| Küçük kart görselleri     | 320–400 px WebP       |
+| WebP kalite oranı         | %75–85                |
+| Almanca telaffuz          | MP3, mono, 48–64 kbps |
+| Hayvan ve nesne sesleri   | MP3, mono, 64–96 kbps |
+| Seslendirme süresi        | 1–3 saniye            |
+| Doğal ses süresi          | 2–5 saniye            |
+
+### **Worti tahmini içerik boyutu**
+
+Toplam kelime
+
+709
+
+Kelime başına toplam fotoğraf boyutu
+
+100 KB
+
+Kelime başına ortalama toplam ses
+
+50 KB
+
+Toplam tahmini medya boyutu
+
+# **103.9 MiB**
+
+Görseller: 69.2 MiB
+
+Sesler: 34.6 MiB
+
+React Native çalışma zamanı, uygulama kodu, kategori kapakları ve diğer dosyalar hariç tahmini hesaplama.
+
+Expo, görsel ve ses dosyalarının derleme sırasında uygulamaya gömülmesini ve cihaz üzerinden yerel olarak çalıştırılmasını destekliyor. Bu sayede uygulama internetsiz kullanılabilir.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.expo.dev\&sz=32)
+
+Expo documentation
+
+
+
+# **9. Teknik mimari**
+
+Tek kullanıcı olması nedeniyle karmaşık bir backend mimarisi kurmayalım.
+
+| Teknoloji           | Kullanım                       |
+| ------------------- | ------------------------------ |
+| React Native + Expo | Mobil uygulama                 |
+| TypeScript          | Güvenli veri ve kod yapısı     |
+| Expo Router         | Navigasyon                     |
+| Expo Image          | Fotoğraf gösterimi ve önbellek |
+| Expo Audio          | Ses yönetimi                   |
+| Expo SQLite         | Yerel öğrenme kayıtları        |
+| Zustand             | Durum yönetimi                 |
+| Reanimated          | Hafif arayüz animasyonları     |
+| Python              | İçerik toplama motoru          |
+| Pillow              | Görsel optimizasyonu           |
+| FFmpeg              | Ses optimizasyonu              |
+| JSON                | İçerik ve modül tanımları      |
+
+## **Proje dosya yapısı**
+
+```
+worti/
+│
+├── app/
+│   ├── index.tsx
+│   ├── home.tsx
+│   ├── category/
+│   │   └── [id].tsx
+│   ├── word/
+│   │   └── [id].tsx
+│   ├── games/
+│   ├── favorites/
+│   ├── progress/
+│   └── settings/
+│
+├── src/
+│   ├── core/
+│   │   ├── audio/
+│   │   ├── database/
+│   │   ├── storage/
+│   │   └── content/
+│   ├── components/
+│   ├── features/
+│   │   ├── categories/
+│   │   ├── vocabulary/
+│   │   ├── games/
+│   │   ├── favorites/
+│   │   └── progress/
+│   ├── stores/
+│   ├── hooks/
+│   ├── types/
+│   └── theme/
+│
+├── content/
+│   ├── categories.json
+│   ├── words.json
+│   ├── licenses.json
+│   └── asset-registry.ts
+│
+├── assets/
+│   ├── categories/
+│   ├── images/
+│   │   ├── thumbnails/
+│   │   └── full/
+│   └── audio/
+│       ├── pronunciation/
+│       ├── effects/
+│       └── instructions/
+│
+├── tools/
+│   └── content-builder/
+│       ├── search_media.py
+│       ├── download_media.py
+│       ├── optimize_images.py
+│       ├── optimize_audio.py
+│       ├── validate_licenses.py
+│       ├── generate_registry.py
+│       └── build_content.py
+│
+└── docs/
+    ├── ARCHITECTURE.md
+    ├── CONTENT_GUIDE.md
+    └── LICENSES.md
+```
+
+## **Ortak veri modeli**
+
+Her varlığın birden fazla kategoride kullanılmasını sağlayalım.
+
+```
+{
+  "id": "cow",
+  "type": "animal",
+  "categories": [
+    "farm",
+    "animals"
+  ],
+  "german": {
+    "article": "die",
+    "singular": "Kuh",
+    "plural": "Kühe",
+    "fullName": "die Kuh"
+  },
+  "turkish": {
+    "name": "İnek"
+  },
+  "media": {
+    "thumbnail": "cow_thumb.webp",
+    "image": "cow.webp",
+    "pronunciation": "die_kuh.mp3",
+    "naturalSound": "cow_sound.mp3"
+  },
+  "difficulty": 1,
+  "hasNaturalSound": true,
+  "licenseRefs": [
+    "cow_photo_license",
+    "cow_sound_license",
+    "cow_voice_license"
+  ]
+}
+```
+
+React Native tarafında yerel dosyaların kullanılabilmesi için içerik oluşturma motoru ayrıca statik `require()` ifadeleri içeren bir asset registry dosyası üretecek. Böylece JSON içindeki dinamik dosya yollarından kaynaklanabilecek paketleme sorunlarını önleyeceğiz.
+
+# **10. Oyun ekranları**
+
+Gerçek fotoğraflarla üç temel oyun yeterli olacaktır.
+
+**Dinle ve bul**
+
+### **Wo ist der Löwe?**
+
+[FAQ - Dusty Boots Travel](https://images.openai.com/static-rsc-4/sxTZxWYfZ5j7RIFLJceDxJ_yHLoIqyJuQ-VKNcDo5Y2zjexLTo1Gf07wX61CxebOCv62sunsa7TIhtDTWsxzml11XEIodJO536FiVRIcxXBye5EH1RgdODE9s0H8qfSAIU2ilHIrcMSMKw_unE1NYgD8z1M8oTfe6QfzOzl0Nkg?purpose=inline)
+
+[Best Elephant Safaris: Destinations, Terrain & Boots](https://images.openai.com/static-rsc-4/qA9bUTX8mwzI56jXqODy9Uthema3o6DCJBkQVWWE_XrJZAhhNiMDap2dSWBo0keP6vkCxJCozk1fj3sB_IXLUVpMA8oNTxKNVsWTyxhJDgx_a9F6tBv-Ch476QKKipecUp0dpXp9OwE4GOmaGhQczo_ocQ_at85jlujbVMa06iQ?purpose=inline)
+
+[Zebra Facts | Live Science](https://images.openai.com/static-rsc-4/sJng2bCWdtJm2O90yKz5Q8IMxdp2A2fnF34mBWDaFF3fSYVf5T5D_DBgGgnUpfxC_iQpdRmvtsMY5Cvf_NtMtNRmFljnzSz11UIZUVSmsaMN1nEFpA5umL9_sxQ2zqAyht1Z9edNm3rAm_WqXyqc-dbt9kcQF4fbDk03yNp7s1Y?purpose=inline)
+
+[Größte Giraffe Der Welt | Größte der Welt](https://images.openai.com/static-rsc-4/Td34I0f7kd4Go9N5b9Q1BEP1Sy44h4YLK5imHzk43cDq3rHzouUjHpj0K9tad38xwZnpUwqapkkHgmM28BwmLmp_SJE4ZAoMKgKYenkCyDiUJRJifa308a_NgrDa4bwLY0-zKibJTyZqalUyifCsTX6zZYJA6JUSLcxOCA9JQoQ?purpose=inline)
+
+Çocuk Almanca kelimeyi dinleyip doğru fotoğrafı seçer.
+
+**Sesi tanı**
+
+[Pet najposlušnijih rasa pasa koje su idealne za porodični život - Blic](https://images.openai.com/static-rsc-4/WsCvdAffIKIqN2h82xs-CQeOhjhgcKwPOy9KjA_BJSax_pwRDGCPP28yDPni9KJ-ofAGpepZSs6nbZLc0uIxSMSUn6XuXd1jrAEG6oP7Xlr0mSnxweZLyOYxWZBG9c7erzooe-odfcWlufmSBYZJ63iHb-QWXdEMr22Dz1qrIYw?purpose=inline)
+
+[Orange Cat's Gentle Pats for His Newborn Human Sister Are the Sweetest Welcome Home Greeting - PetHelpful](https://images.openai.com/static-rsc-4/qtF3PeKy3TJLI-nMjE4_BE6nF8GE8fnUUBijXBJZ_mtjQDWXB-YhvCtA9dlsZr2ybVh6bZeUNDK7kyHwhkxCMcllGQvbqiZ_LYy-pKFiazU4M78-fbdccAkXUT3NSNuO72S_zI1e7gadued2BUmMwlfMm3X8lEHBOZpqiYSdAdc?purpose=inline)
+
+[Rabbit](https://images.openai.com/static-rsc-4/vcLQeClQmIWi4ptL4rA8FR_y7S9qaVaoLm0j_-eQ_XCNVTWSEvM8YM1CvmlAD23cehYIoLnDwN9kr3VMt-ZSh1_L_Swm4wYfI25pwYyqvg6Z6ORff_Sdl6qUEAlGqffOiXzDTkRRyxUCCfVN2aOqCf0KCfsjfu7KFE_Cg1lNWLwMeY-VM6U08-aUAdGjOYLX?purpose=inline)
+
+Gerçek hayvan sesi oynatılır. Çocuk doğru hayvanı seçtiğinde Almanca adı söylenir.
+
+**Görselleri eşleştir**
+
+[Red apple on an isolated white background.](https://images.openai.com/static-rsc-4/OS6BffHSYq7cWJAeTSBYetprBHixHtuyYEsT3tO3kBz1xOH9uNLfkbybVfrf6pVM7C5kkNGRTAFc0xhYt_h9LHqCiAx-W_p0T4PRUus_-w08OgSfRjaRb9Yc3DKvt8rYBFkzU7YB6XjW9LSTpBnQHqiS6Xuz5EbpP7GKhnX_qfjolO_bDKrLbDbHkGPRYkxV?purpose=inline)
+
+[banana isolated on white background with clipping path and full depth of field.](https://images.openai.com/static-rsc-4/r3txGbaOsfg0MFpIjSJJpyv6CQS1okkEZdBkz06CrgaaL67tN7IOqo7tcH-vRYmt6VraPD_0Ep7EJ_BAQZrEKGqTzq9lgCCpRFoyVjVtuCIi86vatW-bTfE459r_TEb9LTEzuRduH8sbb8J19CngswPS2AD3Th2t4VqJ26Of-WaPyObJferXU3sFuHu0_1y8?purpose=inline)
+
+[A pile of fresh, ripe, sweet yellow "Canary" bananas on a table (close-up view)](https://images.openai.com/static-rsc-4/s-ZRNbGAynHNHRcRwY5oCn4rU_hIgo7fWgOXeUPxNoJrS33BoNNUzskuxjgf0WqiN9crw1AGG8hxt_tccQkFZw-piZuoDA1lPJuqwGHIkQrf-YP5t75ndoB-yQBIIu60IVVWsca5YhTzzc0ZwkLloichJwt_lD-nCj-IEiikWB3rZy6WgqjPnK4hcOEKekaV?purpose=inline)
+
+[Fresh ripe red apple isolated on light brown wooden table](https://images.openai.com/static-rsc-4/Xt4TAhahdLFuoPei3LLJhtMzUOLA5-QINQ4TroyYDl54ju4HUQuawT9f8yRCcZzxMkDTKP4JzTxZuaUDreF2jszTBrzs0O18saAcQuR4bSfWjY8lfelqTIpHGspbIYRE10p47Mcje1DTNh4tFGPKXiV3s7d5lKLTWhmaD3IZl1vLXHDXy_Capg9OvO1ucqSZ?purpose=inline)
+
+Aynı varlığın farklı fotoğrafları eşleştirilir. Böylece çocuk yalnızca belirli bir resmi değil, varlığın kendisini tanımayı öğrenir.
+
+# **11. Uygulamanın nihai kapsamı**
+
+# **worti**
+
+Sehen. Hören. Lernen.Gör. Dinle. Öğren.
+
+Hedef yaş
+
+# **3–5**
+
+Öğrenme modülü
+
+# **30**
+
+Hedef kelime içeriği
+
+# **709**
+
+Eğitici oyun
+
+# **3**
+
+Kullanıcı
+
+# **1**
+
+Zorunlu sunucu maliyeti
+
+# **0 TL**
+
+Gerçek fotoğraflar
+
+Gerçek hayvan ve nesne sesleri
+
+Almanca artikelli seslendirme
+
+Tamamen çevrimdışı kullanım
+
+Modüler içerik altyapısı
+
+Otomatik medya hazırlama motoru
+
+Yerel öğrenme ve favori kayıtları
+
+Reklamsız ve üyeliksiz kullanım
+
+Ben bu projede özellikle üç noktaya ağırlık verirdim: gerçek fotoğrafların kalitesi, Almanca telaffuzların doğruluğu ve uygulamanın küçük bir çocuk tarafından yardım almadan kullanılabilmesi.
+
+Animasyonları, maskotları ve karmaşık oyunlaştırma mekanizmalarını ikinci planda tutalım. Worti'nin asıl değeri kapsamlı bir **sesli ve görsel Almanca ansiklopedisi** olması olsun.
+
+Şu aşamada 30 modül, 709 kelime, renk paleti ve üç oyun benim tasarım önerilerimdir. Yukarıdaki fotoğraflar ise arayüzü göstermek için kullanılan referanslardır; henüz uygulama için indirilmiş, lisansları doğrulanmış veya optimize edilmiş nihai içerikler değildir. Bunları geliştirme aşamasında içerik motoruyla hazırlayacağız.

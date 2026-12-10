@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0",
+  "versionCode": 1,
+  "apkUrl": "https://github.com/mehmet-karataslar/worti/releases/latest/download/worti-release.apk",
+  "releaseDate": "2026-12-11",
+  "notes": [
+    "30 özel kapaklı öğrenme modülü, 709 Almanca kelime ve 160 doğal ses",
+    "3–5 yaş için renkli, animasyonlu Wort-Abenteuer ve yenilenmiş oyun alanı",
+    "Tam ekran kelime görünümünde 3B eğimli, sağa-sola kaydırmalı kart destesi",
+    "Ayarlar sayfasında GitHub üzerinden otomatik sürüm kontrolü ve APK güncelleme"
+  ]
+}

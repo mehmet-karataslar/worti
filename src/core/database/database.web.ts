@@ -1,0 +1,174 @@
+import type { AppSettings, GameStatsSummary, GameType, WordProgress } from '../../types';
+import { DEFAULT_SETTINGS, type IWortiDatabase } from './types';
+
+const STORAGE_KEY = 'worti_db_v1';
+
+interface WebDbPayload {
+  favorites: string[];
+  progress: Record<string, WordProgress>;
+  gameResults: Array<{
+    gameType: GameType;
+    targetWordId: string;
+    categoryId: string | null;
+    correct: boolean;
+    playedAt: number;
+  }>;
+  settings: AppSettings;
+}
+
+function emptyPayload(): WebDbPayload {
+  return {
+    favorites: [],
+    progress: {},
+    gameResults: [],
+    settings: { ...DEFAULT_SETTINGS },
+  };
+}
+
+class WebWortiDatabase implements IWortiDatabase {
+  private memoryFallback: WebDbPayload = emptyPayload();
+
+  private read(): WebDbPayload {
+    try {
+      if (typeof globalThis !== 'undefined' && 'localStorage' in globalThis && globalThis.localStorage) {
+        const raw = globalThis.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return emptyPayload();
+        const parsed = JSON.parse(raw) as Partial<WebDbPayload>;
+        return {
+          favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
+          progress: parsed.progress ?? {},
+          gameResults: Array.isArray(parsed.gameResults) ? parsed.gameResults : [],
+          settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
+        };
+      }
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+    return this.memoryFallback;
+  }
+
+  private write(data: WebDbPayload): void {
+    this.memoryFallback = data;
+    try {
+      if (typeof globalThis !== 'undefined' && 'localStorage' in globalThis && globalThis.localStorage) {
+        globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      }
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
+  async init(): Promise<void> {
+    // Synchronous localStorage needs no async initialization
+  }
+
+  async getFavorites(): Promise<string[]> {
+    return [...this.read().favorites];
+  }
+
+  async toggleFavorite(wordId: string): Promise<boolean> {
+    const data = this.read();
+    const idx = data.favorites.indexOf(wordId);
+    let isFav: boolean;
+    if (idx >= 0) {
+      data.favorites.splice(idx, 1);
+      isFav = false;
+    } else {
+      data.favorites.unshift(wordId);
+      isFav = true;
+    }
+    this.write(data);
+    return isFav;
+  }
+
+  async recordWordExposure(
+    wordId: string,
+    kind: 'listen' | 'detail' | 'game_correct',
+  ): Promise<WordProgress> {
+    const data = this.read();
+    const existing = data.progress[wordId] ?? {
+      wordId,
+      listenCount: 0,
+      detailOpenCount: 0,
+      correctGameCount: 0,
+      lastSeenAt: 0,
+    };
+    const updated: WordProgress = {
+      wordId,
+      listenCount: existing.listenCount + (kind === 'listen' ? 1 : 0),
+      detailOpenCount: existing.detailOpenCount + (kind === 'detail' ? 1 : 0),
+      correctGameCount: existing.correctGameCount + (kind === 'game_correct' ? 1 : 0),
+      lastSeenAt: Date.now(),
+    };
+    data.progress[wordId] = updated;
+    this.write(data);
+    return updated;
+  }
+
+  async getAllProgress(): Promise<Record<string, WordProgress>> {
+    return { ...this.read().progress };
+  }
+
+  async recordGameResult(
+    gameType: GameType,
+    targetWordId: string,
+    categoryId: string | null,
+    correct: boolean,
+  ): Promise<void> {
+    const data = this.read();
+    data.gameResults.push({
+      gameType,
+      targetWordId,
+      categoryId,
+      correct,
+      playedAt: Date.now(),
+    });
+    this.write(data);
+  }
+
+  async getGameStats(): Promise<GameStatsSummary> {
+    const data = this.read();
+    const summary: GameStatsSummary = {
+      totalRounds: 0,
+      correctRounds: 0,
+      byGame: {
+        word_adventure: { total: 0, correct: 0 },
+        listen_find: { total: 0, correct: 0 },
+        guess_sound: { total: 0, correct: 0 },
+        match_photos: { total: 0, correct: 0 },
+      },
+    };
+    for (const r of data.gameResults) {
+      summary.totalRounds += 1;
+      if (r.correct) summary.correctRounds += 1;
+      const bucket = summary.byGame[r.gameType];
+      if (bucket) {
+        bucket.total += 1;
+        if (r.correct) bucket.correct += 1;
+      }
+    }
+    return summary;
+  }
+
+  async getSettings(): Promise<AppSettings> {
+    return { ...this.read().settings };
+  }
+
+  async saveSettings(settings: AppSettings): Promise<void> {
+    const data = this.read();
+    data.settings = { ...settings };
+    this.write(data);
+  }
+
+  async resetAllProgress(): Promise<void> {
+    const data = this.read();
+    this.write({
+      favorites: [],
+      progress: {},
+      gameResults: [],
+      settings: data.settings,
+    });
+  }
+}
+
+export const database: IWortiDatabase = new WebWortiDatabase();
