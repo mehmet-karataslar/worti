@@ -1,0 +1,54 @@
+name: Clean Up Legacy 0.x Releases
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/cleanup-old-releases.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    name: Delete legacy 0.x / untagged draft releases
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete legacy releases via GitHub API
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          node -e '
+            const token = process.env.GH_TOKEN;
+            const repo = process.env.REPO;
+            const headers = {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/vnd.github+json",
+              "User-Agent": "Worti-Cleanup"
+            };
+            (async () => {
+              const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100`, { headers });
+              if (!res.ok) throw new Error(`Failed to list releases: ${res.status}`);
+              const releases = await res.json();
+              const targets = releases.filter((r) =>
+                r.draft === true ||
+                String(r.tag_name || "").startsWith("untagged-") ||
+                /^v?0\./.test(r.tag_name || "") ||
+                /Worti\s+0\./i.test(r.name || "")
+              );
+              console.log(`Found ${releases.length} total releases, ${targets.length} legacy 0.x/draft releases to delete.`);
+              for (const r of targets) {
+                const del = await fetch(`https://api.github.com/repos/${repo}/releases/${r.id}`, {
+                  method: "DELETE",
+                  headers
+                });
+                console.log(`DELETE ${r.id} (${r.name || r.tag_name}) -> HTTP ${del.status}`);
+              }
+              const after = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=20`, { headers });
+              const remaining = await after.json();
+              console.log("Remaining releases:", remaining.map((r) => `${r.name} (${r.tag_name})`));
+            })().catch((err) => { console.error(err); process.exit(1); });
+          '
