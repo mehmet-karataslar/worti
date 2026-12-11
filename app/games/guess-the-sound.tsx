@@ -1,15 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, ScreenHeader } from '../../src/components';
 import {
   AnimatedGameCard,
   CelebrationBurst,
   GameProgressStars,
-  PulsingSoundOrb,
+  PlaygroundBackdrop,
   SessionRewardModal,
+  SoundEqualizerStage,
+  WortiMascot,
+  type MascotMood,
 } from '../../src/components/games';
 import {
   formatGermanDisplay,
@@ -22,7 +25,7 @@ import {
 import { generateGuessSoundRound } from '../../src/features/games/gameEngine';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../../src/stores/useAppStore';
-import { Colors, Radii, Spacing } from '../../src/theme';
+import { Colors, Radii, Shadows, Spacing } from '../../src/theme';
 import type { GuessSoundRound, Word } from '../../src/types';
 
 const SESSION_GOAL = 5;
@@ -52,11 +55,13 @@ export default function GuessTheSoundScreen() {
   );
   const [wrongIds, setWrongIds] = useState<string[]>([]);
   const [solved, setSolved] = useState(false);
+  const [manualHint, setManualHint] = useState(false);
   const [stars, setStars] = useState(0);
   const [streak, setStreak] = useState(0);
   const [burstTrigger, setBurstTrigger] = useState(0);
   const [practicedWords, setPracticedWords] = useState<Word[]>([]);
   const [showReward, setShowReward] = useState(false);
+  const [mascotMood, setMascotMood] = useState<MascotMood>('listening');
 
   const loggedWrongRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -71,6 +76,7 @@ export default function GuessTheSoundScreen() {
 
   useEffect(() => {
     if (round?.target && !showReward) {
+      setMascotMood('listening');
       playTargetSound(round.target);
     }
     return () => {
@@ -85,6 +91,7 @@ export default function GuessTheSoundScreen() {
       setRecentIds(nextRecent);
       setWrongIds([]);
       setSolved(false);
+      setManualHint(false);
       loggedWrongRef.current = false;
       setRound(
         generateGuessSoundRound(soundPool, choiceCount, nextRecent, Math.random, getAllWords()),
@@ -100,6 +107,7 @@ export default function GuessTheSoundScreen() {
     setPracticedWords([]);
     setWrongIds([]);
     setSolved(false);
+    setManualHint(false);
     loggedWrongRef.current = false;
     setRound(
       generateGuessSoundRound(soundPool, choiceCount, recentIds, Math.random, getAllWords()),
@@ -110,6 +118,7 @@ export default function GuessTheSoundScreen() {
     if (!round || solved || showReward) return;
     if (choice.id === round.target.id) {
       setSolved(true);
+      setMascotMood('celebrate');
       const nextStars = stars + 1;
       setStars(nextStars);
       setStreak((s) => s + 1);
@@ -141,6 +150,7 @@ export default function GuessTheSoundScreen() {
     } else if (!wrongIds.includes(choice.id)) {
       setWrongIds((prev) => [...prev, choice.id]);
       setStreak(0);
+      setMascotMood('encourage');
       if (!loggedWrongRef.current) {
         loggedWrongRef.current = true;
         void recordGameOutcome('guess_sound', round.target.id, category ?? null, false);
@@ -157,156 +167,221 @@ export default function GuessTheSoundScreen() {
 
   if (!round) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScreenHeader
-          title="Erkenne das Geräusch"
-          accentColor={Colors.orange}
-          maxWidth={layout.narrowMaxWidth}
-        />
-        <EmptyState
-          icon="musical-notes-outline"
-          iconColor={Colors.orange}
-          title="Keine Geräusche verfügbar"
-          description="Für diese Auswahl wurden keine Naturgeräusche gefunden."
-        />
-      </SafeAreaView>
+      <PlaygroundBackdrop variant="sunset">
+        <SafeAreaView style={styles.safe} edges={['top']}>
+          <ScreenHeader
+            title="Geräusche-Konzert"
+            accentColor={Colors.orange}
+            maxWidth={layout.narrowMaxWidth}
+          />
+          <EmptyState
+            icon="musical-notes-outline"
+            iconColor={Colors.orange}
+            title="Keine Geräusche verfügbar"
+            description="Für diese Auswahl wurden keine Naturgeräusche gefunden."
+          />
+        </SafeAreaView>
+      </PlaygroundBackdrop>
     );
   }
 
   const boardMaxWidth = layout.gameCardSize * 2 + layout.gridGap + layout.horizontalPadding * 2;
+  const isPlayingSound = currentlyPlayingTag?.startsWith('guess-sound') ?? false;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScreenHeader
-        title="Erkenne das Geräusch"
-        subtitle={catInfo?.germanTitle}
-        accentColor={Colors.orange}
-        maxWidth={layout.narrowMaxWidth}
-        rightSlot={
-          <View style={styles.streakBadge}>
-            <Ionicons name="flame" size={16} color={Colors.orange} />
-            <Text style={styles.streakText}>{streak}</Text>
+    <PlaygroundBackdrop variant="sunset">
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <ScreenHeader
+          title="Geräusche-Konzert"
+          subtitle={catInfo?.germanTitle}
+          accentColor={Colors.orange}
+          maxWidth={layout.narrowMaxWidth}
+          rightSlot={
+            <View style={styles.headerRightRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tipp anzeigen"
+                onPress={() => setManualHint(true)}
+                style={({ pressed }) => [
+                  styles.tippBtn,
+                  manualHint && styles.tippBtnActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Ionicons
+                  name="bulb"
+                  size={16}
+                  color={manualHint ? '#FFFFFF' : Colors.orange}
+                />
+                <Text style={[styles.tippText, manualHint && styles.tippTextActive]}>Tipp</Text>
+              </Pressable>
+              <View style={styles.streakBadge}>
+                <Ionicons name="flame" size={16} color={Colors.orange} />
+                <Text style={styles.streakText}>{streak}</Text>
+              </View>
+            </View>
+          }
+        />
+
+        <View style={[styles.shell, { maxWidth: layout.narrowMaxWidth }]}>
+          <CelebrationBurst trigger={burstTrigger} />
+
+          <View style={styles.starsWrap}>
+            <GameProgressStars total={SESSION_GOAL} filled={stars} accentColor={Colors.orange} />
           </View>
-        }
-      />
 
-      <View style={[styles.shell, { maxWidth: layout.narrowMaxWidth }]}>
-        <CelebrationBurst trigger={burstTrigger} />
+          <View style={[styles.mascotWrap, { paddingHorizontal: layout.horizontalPadding }]}>
+            <WortiMascot
+              mood={mascotMood}
+              size="sm"
+              speech={
+                solved
+                  ? `Super! ${formatGermanDisplay(round.target.german.fullName)}!`
+                  : 'Hör gut zu! Wer macht dieses Geräusch?'
+              }
+              onPress={() => playTargetSound(round.target)}
+            />
+          </View>
 
-        <View style={styles.starsWrap}>
-          <GameProgressStars total={SESSION_GOAL} filled={stars} accentColor={Colors.orange} />
+          <View style={[styles.soundStage, { paddingHorizontal: layout.horizontalPadding }]}>
+            <SoundEqualizerStage
+              isPlaying={isPlayingSound}
+              color={Colors.orange}
+              label="Geräusch abspielen"
+              onPress={() => playTargetSound(round.target)}
+            />
+          </View>
+
+          <View
+            style={[
+              styles.grid,
+              {
+                maxWidth: boardMaxWidth,
+                gap: layout.gridGap,
+                paddingHorizontal: layout.horizontalPadding,
+              },
+            ]}
+          >
+            {round.choices.map((choice) => {
+              const media = getWordMedia(choice.id);
+              const img = media.image ?? media.thumbnail;
+              const isWrong = wrongIds.includes(choice.id);
+              const isWinner = solved && choice.id === round.target.id;
+              const showHint =
+                !solved &&
+                choice.id === round.target.id &&
+                (manualHint || wrongIds.length >= 2 || wrongIds.length >= round.choices.length - 1);
+
+              const cardState = isWinner
+                ? 'winner'
+                : isWrong
+                  ? 'wrong'
+                  : showHint
+                    ? 'hint'
+                    : 'idle';
+
+              return (
+                <AnimatedGameCard
+                  key={choice.id}
+                  imageSource={img}
+                  size={layout.gameCardSize}
+                  label={formatGermanDisplay(choice.german.fullName)}
+                  article={choice.german.article}
+                  state={cardState}
+                  accentColor={Colors.orange}
+                  disabled={solved}
+                  accessibilityLabel={formatGermanDisplay(choice.german.fullName)}
+                  onPress={() => handlePick(choice)}
+                />
+              );
+            })}
+          </View>
         </View>
 
-        <View style={[styles.soundStage, { paddingHorizontal: layout.horizontalPadding }]}>
-          <PulsingSoundOrb
-            size="lg"
-            icon="musical-notes"
-            label="Geräusch hören"
-            sublabel="Wer oder was macht das?"
-            color={Colors.orange}
-            isPlaying={currentlyPlayingTag?.startsWith('guess-sound') ?? false}
-            onPress={() => playTargetSound(round.target)}
-          />
-        </View>
-
-        <View
-          style={[
-            styles.grid,
-            {
-              maxWidth: boardMaxWidth,
-              gap: layout.gridGap,
-              paddingHorizontal: layout.horizontalPadding,
-            },
-          ]}
-        >
-          {round.choices.map((choice) => {
-            const media = getWordMedia(choice.id);
-            const img = media.image ?? media.thumbnail;
-            const isWrong = wrongIds.includes(choice.id);
-            const isWinner = solved && choice.id === round.target.id;
-            const showHint =
-              !solved &&
-              choice.id === round.target.id &&
-              (wrongIds.length >= 2 || wrongIds.length >= round.choices.length - 1);
-
-            const cardState = isWinner
-              ? 'winner'
-              : isWrong
-                ? 'wrong'
-                : showHint
-                  ? 'hint'
-                  : 'idle';
-
-            return (
-              <AnimatedGameCard
-                key={choice.id}
-                imageSource={img}
-                size={layout.gameCardSize}
-                label={formatGermanDisplay(choice.german.fullName)}
-                article={choice.german.article}
-                state={cardState}
-                accentColor={Colors.orange}
-                disabled={solved}
-                accessibilityLabel={formatGermanDisplay(choice.german.fullName)}
-                onPress={() => handlePick(choice)}
-              />
-            );
-          })}
-        </View>
-      </View>
-
-      <SessionRewardModal
-        visible={showReward}
-        title="Super Ohren!"
-        subtitle="Diese Geräusche hast du erkannt:"
-        accentColor={Colors.orange}
-        starsEarned={SESSION_GOAL}
-        practicedWords={practicedWords}
-        onPlayWord={(word) =>
-          void playWordPronunciation(word, {
-            includeNaturalSound: true,
-            tag: `guess-reward:${word.id}`,
-          })
-        }
-        onPlayAgain={restartSession}
-        onBackToHub={() => router.back()}
-      />
-    </SafeAreaView>
+        <SessionRewardModal
+          visible={showReward}
+          title="Konzert-Meister!"
+          subtitle="Diese Geräusche hast du erkannt:"
+          accentColor={Colors.orange}
+          starsEarned={SESSION_GOAL}
+          practicedWords={practicedWords}
+          onPlayWord={(word) =>
+            void playWordPronunciation(word, {
+              includeNaturalSound: true,
+              tag: `guess-reward:${word.id}`,
+            })
+          }
+          onPlayAgain={restartSession}
+          onBackToHub={() => router.back()}
+        />
+      </SafeAreaView>
+    </PlaygroundBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   shell: {
     flex: 1,
     width: '100%',
     alignSelf: 'center',
   },
+  headerRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  tippBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.surface,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radii.pill,
+    borderWidth: 1.5,
+    borderColor: Colors.orange,
+    ...Shadows.card,
+  },
+  tippBtnActive: {
+    backgroundColor: Colors.orange,
+  },
+  tippText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.orange,
+  },
+  tippTextActive: {
+    color: '#FFFFFF',
+  },
   streakBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: Colors.surface,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: Radii.pill,
     borderWidth: 1,
     borderColor: Colors.border,
   },
   streakText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '800',
     color: Colors.textPrimary,
   },
   starsWrap: {
     paddingVertical: Spacing.xs,
   },
+  mascotWrap: {
+    alignItems: 'center',
+    paddingBottom: 4,
+  },
   soundStage: {
     alignItems: 'center',
-    paddingVertical: Spacing.sm,
+    paddingBottom: Spacing.sm,
   },
   grid: {
     flex: 1,
@@ -316,5 +391,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'center',
     alignContent: 'center',
+  },
+  pressed: {
+    transform: [{ scale: 0.95 }],
+    opacity: 0.9,
   },
 });

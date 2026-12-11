@@ -132,6 +132,7 @@ class WebWortiDatabase implements IWortiDatabase {
       totalRounds: 0,
       correctRounds: 0,
       byGame: {
+        balloon_pop: { total: 0, correct: 0 },
         word_adventure: { total: 0, correct: 0 },
         listen_find: { total: 0, correct: 0 },
         guess_sound: { total: 0, correct: 0 },

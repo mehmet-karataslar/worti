@@ -1,14 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, ScreenHeader } from '../../src/components';
 import {
-  AnimatedGameCard,
   CelebrationBurst,
+  FlipPhotoCard,
   GameProgressStars,
+  PlaygroundBackdrop,
   SessionRewardModal,
+  WortiMascot,
+  type MascotMood,
 } from '../../src/components/games';
 import {
   formatGermanDisplay,
@@ -20,7 +23,7 @@ import {
 import { generateMatchPhotosRound } from '../../src/features/games/gameEngine';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../../src/stores/useAppStore';
-import { Colors, Radii, Spacing } from '../../src/theme';
+import { Colors, Radii, Shadows, Spacing } from '../../src/theme';
 import type { MatchPhotoCard, MatchPhotosRound, Word } from '../../src/types';
 
 const SESSION_GOAL = 3;
@@ -45,6 +48,7 @@ export default function MatchPhotosScreen() {
 
   const catInfo = useMemo(() => (category ? getCategoryById(category) : undefined), [category]);
 
+  const [memoryHidden, setMemoryHidden] = useState<boolean>(settings.gameChoices >= 4);
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [round, setRound] = useState<MatchPhotosRound | null>(() =>
     generateMatchPhotosRound(altPool, pairCount, []),
@@ -56,6 +60,8 @@ export default function MatchPhotosScreen() {
   const [burstTrigger, setBurstTrigger] = useState(0);
   const [practicedWords, setPracticedWords] = useState<Word[]>([]);
   const [showReward, setShowReward] = useState(false);
+  const [mascotMood, setMascotMood] = useState<MascotMood>('idle');
+  const [lastMatchedWord, setLastMatchedWord] = useState<Word | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -74,6 +80,8 @@ export default function MatchPhotosScreen() {
       setSelectedCard(null);
       setMatchedWordIds([]);
       setMismatchPair(null);
+      setLastMatchedWord(null);
+      setMascotMood('idle');
       setRound(generateMatchPhotosRound(altPool, pairCount, nextRecent));
     },
     [altPool, pairCount, recentIds],
@@ -87,6 +95,8 @@ export default function MatchPhotosScreen() {
     setSelectedCard(null);
     setMatchedWordIds([]);
     setMismatchPair(null);
+    setLastMatchedWord(null);
+    setMascotMood('idle');
     setRound(generateMatchPhotosRound(altPool, pairCount, recentIds));
   }, [altPool, pairCount, recentIds]);
 
@@ -96,7 +106,7 @@ export default function MatchPhotosScreen() {
 
     if (!selectedCard) {
       setSelectedCard(card);
-      // Speak the German word immediately on first tap so toddlers hear & connect it to the photo
+      setMascotMood('idle');
       void playWordPronunciation(card.word, {
         includeNaturalSound: false,
         tag: `match-peek:${card.cardId}`,
@@ -105,7 +115,9 @@ export default function MatchPhotosScreen() {
     }
 
     if (selectedCard.cardId === card.cardId) {
-      setSelectedCard(null);
+      if (!memoryHidden) {
+        setSelectedCard(null);
+      }
       return;
     }
 
@@ -113,6 +125,8 @@ export default function MatchPhotosScreen() {
       const nextMatched = [...matchedWordIds, card.word.id];
       setMatchedWordIds(nextMatched);
       setSelectedCard(null);
+      setLastMatchedWord(card.word);
+      setMascotMood('celebrate');
       setBurstTrigger((b) => b + 1);
       setPracticedWords((prev) =>
         prev.some((w) => w.id === card.word.id) ? prev : [...prev, card.word],
@@ -157,6 +171,7 @@ export default function MatchPhotosScreen() {
       }
     } else {
       setMismatchPair([selectedCard.cardId, card.cardId]);
+      setMascotMood('encourage');
       void playSteps(
         [{ kind: 'audio', source: getInstructionAudio('chime_soft'), rate: 1.0 }],
         'match-miss',
@@ -164,25 +179,27 @@ export default function MatchPhotosScreen() {
       setTimeout(() => {
         setMismatchPair(null);
         setSelectedCard(null);
-      }, 460);
+      }, memoryHidden ? 760 : 480);
     }
   };
 
   if (!round) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScreenHeader
-          title="Finde das Paar"
-          accentColor={Colors.green}
-          maxWidth={layout.narrowMaxWidth}
-        />
-        <EmptyState
-          icon="images-outline"
-          iconColor={Colors.green}
-          title="Keine Fotopaare verfügbar"
-          description="Es werden mindestens zwei Wörter mit Vergleichsfotos benötigt."
-        />
-      </SafeAreaView>
+      <PlaygroundBackdrop variant="meadow">
+        <SafeAreaView style={styles.safe} edges={['top']}>
+          <ScreenHeader
+            title="Foto-Memory"
+            accentColor={Colors.green}
+            maxWidth={layout.narrowMaxWidth}
+          />
+          <EmptyState
+            icon="images-outline"
+            iconColor={Colors.green}
+            title="Keine Fotopaare verfügbar"
+            description="Es werden mindestens zwei Wörter mit Vergleichsfotos benötigt."
+          />
+        </SafeAreaView>
+      </PlaygroundBackdrop>
     );
   }
 
@@ -193,109 +210,154 @@ export default function MatchPhotosScreen() {
     layout.gridGap * (cols - 1) +
     layout.horizontalPadding * 2;
 
+  const mascotSpeech = allMatched
+    ? 'Toll gemacht! Alle Paare!'
+    : lastMatchedWord
+      ? `Super! ${formatGermanDisplay(lastMatchedWord.german.fullName)}!`
+      : memoryHidden
+        ? 'Drehe zwei Zauberkarten um!'
+        : 'Finde zwei gleiche Fotos!';
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScreenHeader
-        title="Finde das Paar"
-        subtitle={catInfo?.germanTitle}
-        accentColor={Colors.green}
-        maxWidth={layout.narrowMaxWidth}
-        rightSlot={
-          <View style={styles.streakBadge}>
-            <Ionicons name="star" size={16} color={Colors.orange} />
-            <Text style={styles.streakText}>
-              {roundsWon}/{SESSION_GOAL}
-            </Text>
+    <PlaygroundBackdrop variant="meadow">
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <ScreenHeader
+          title="Foto-Memory"
+          subtitle={catInfo?.germanTitle}
+          accentColor={Colors.green}
+          maxWidth={layout.narrowMaxWidth}
+          rightSlot={
+            <View style={styles.streakBadge}>
+              <Ionicons name="star" size={16} color={Colors.orange} />
+              <Text style={styles.streakText}>
+                {roundsWon}/{SESSION_GOAL}
+              </Text>
+            </View>
+          }
+        />
+
+        <View style={[styles.shell, { maxWidth: layout.narrowMaxWidth }]}>
+          <CelebrationBurst trigger={burstTrigger} />
+
+          <View style={styles.topControlsRow}>
+            <GameProgressStars
+              total={SESSION_GOAL}
+              filled={roundsWon}
+              accentColor={Colors.green}
+            />
           </View>
-        }
-      />
 
-      <View style={[styles.shell, { maxWidth: layout.narrowMaxWidth }]}>
-        <CelebrationBurst trigger={burstTrigger} />
-
-        <View style={styles.starsWrap}>
-          <GameProgressStars total={SESSION_GOAL} filled={roundsWon} accentColor={Colors.green} />
-        </View>
-
-        <View style={[styles.banner, { marginHorizontal: layout.horizontalPadding }]}>
-          <Ionicons name="images" size={20} color={Colors.green} />
-          <Text style={styles.bannerText}>
-            {allMatched
-              ? 'Toll gemacht! Alle Paare gefunden!'
-              : 'Finde zwei Fotos vom selben Ding!'}
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.grid,
-            {
-              maxWidth: boardMaxWidth,
-              gap: layout.gridGap,
-              paddingHorizontal: layout.horizontalPadding,
-            },
-          ]}
-        >
-          {round.cards.map((card) => {
-            const media = getWordMedia(card.word.id);
-            const img =
-              card.variant === 'alt'
-                ? media.altImage ?? media.altThumbnail ?? media.image
-                : media.image ?? media.thumbnail;
-            const isMatched = matchedWordIds.includes(card.word.id);
-            const isSelected = selectedCard?.cardId === card.cardId;
-            const isMismatch = mismatchPair?.includes(card.cardId) ?? false;
-
-            const cardState = isMatched
-              ? 'winner'
-              : isMismatch
-                ? 'wrong'
-                : isSelected
-                  ? 'selected'
-                  : 'idle';
-
-            return (
-              <AnimatedGameCard
-                key={card.cardId}
-                imageSource={img}
-                size={layout.matchCardSize}
-                label={formatGermanDisplay(card.word.german.fullName)}
-                article={card.word.german.article}
-                state={cardState}
-                accentColor={Colors.blue}
-                disabled={isMatched}
-                accessibilityLabel={`${formatGermanDisplay(card.word.german.fullName)} Foto`}
-                onPress={() => handleCardPress(card)}
+          <View style={styles.modeToggleRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setMemoryHidden(false)}
+              style={[styles.modePill, !memoryHidden && styles.modePillActive]}
+            >
+              <Ionicons
+                name="eye"
+                size={15}
+                color={!memoryHidden ? '#FFFFFF' : Colors.textPrimary}
               />
-            );
-          })}
-        </View>
-      </View>
+              <Text style={[styles.modeText, !memoryHidden && styles.modeTextActive]}>
+                Offen (3–4 J.)
+              </Text>
+            </Pressable>
 
-      <SessionRewardModal
-        visible={showReward}
-        title="Paar-Profi!"
-        subtitle="Alle Fotopaare gemeistert:"
-        accentColor={Colors.green}
-        starsEarned={SESSION_GOAL}
-        practicedWords={practicedWords}
-        onPlayWord={(word) =>
-          void playWordPronunciation(word, {
-            includeNaturalSound: word.hasNaturalSound,
-            tag: `match-reward:${word.id}`,
-          })
-        }
-        onPlayAgain={restartSession}
-        onBackToHub={() => router.back()}
-      />
-    </SafeAreaView>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setMemoryHidden(true)}
+              style={[styles.modePill, memoryHidden && styles.modePillActivePurple]}
+            >
+              <Ionicons
+                name="sparkles"
+                size={15}
+                color={memoryHidden ? '#FFFFFF' : Colors.textPrimary}
+              />
+              <Text style={[styles.modeText, memoryHidden && styles.modeTextActive]}>
+                Versteckt (4–5 J.)
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={[styles.mascotWrap, { paddingHorizontal: layout.horizontalPadding }]}>
+            <WortiMascot
+              mood={mascotMood}
+              size="sm"
+              speech={mascotSpeech}
+              onPress={() => void playInstruction('match_photos_prompt', 'match-prompt')}
+            />
+          </View>
+
+          <View
+            style={[
+              styles.grid,
+              {
+                maxWidth: boardMaxWidth,
+                gap: layout.gridGap,
+                paddingHorizontal: layout.horizontalPadding,
+              },
+            ]}
+          >
+            {round.cards.map((card) => {
+              const media = getWordMedia(card.word.id);
+              const img =
+                card.variant === 'alt'
+                  ? media.altImage ?? media.altThumbnail ?? media.image
+                  : media.image ?? media.thumbnail;
+              const isMatched = matchedWordIds.includes(card.word.id);
+              const isSelected = selectedCard?.cardId === card.cardId;
+              const isMismatch = mismatchPair?.includes(card.cardId) ?? false;
+              const isFlipped = !memoryHidden || isMatched || isSelected || isMismatch;
+
+              return (
+                <FlipPhotoCard
+                  key={card.cardId}
+                  imageSource={img}
+                  size={layout.matchCardSize}
+                  flipped={isFlipped}
+                  selected={isSelected}
+                  matched={isMatched}
+                  mismatch={isMismatch}
+                  label={formatGermanDisplay(card.word.german.fullName)}
+                  article={card.word.german.article}
+                  backColor={Colors.green}
+                  disabled={isMatched}
+                  accessibilityLabel={
+                    isFlipped
+                      ? `${formatGermanDisplay(card.word.german.fullName)} Foto`
+                      : 'Verdeckte Zauberkarte'
+                  }
+                  onPress={() => handleCardPress(card)}
+                />
+              );
+            })}
+          </View>
+        </View>
+
+        <SessionRewardModal
+          visible={showReward}
+          title="Paar-Profi!"
+          subtitle="Alle Fotopaare gemeistert:"
+          accentColor={Colors.green}
+          starsEarned={SESSION_GOAL}
+          practicedWords={practicedWords}
+          onPlayWord={(word) =>
+            void playWordPronunciation(word, {
+              includeNaturalSound: word.hasNaturalSound,
+              tag: `match-reward:${word.id}`,
+            })
+          }
+          onPlayAgain={restartSession}
+          onBackToHub={() => router.back()}
+        />
+      </SafeAreaView>
+    </PlaygroundBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   shell: {
     flex: 1,
@@ -318,27 +380,46 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.textPrimary,
   },
-  starsWrap: {
-    paddingVertical: Spacing.xs,
+  topControlsRow: {
+    paddingVertical: 4,
   },
-  banner: {
+  modeToggleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    paddingVertical: 4,
+  },
+  modePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: Colors.surface,
-    paddingVertical: 11,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: Radii.pill,
     borderWidth: 1.5,
     borderColor: Colors.border,
-    marginBottom: Spacing.sm,
+    ...Shadows.card,
   },
-  bannerText: {
-    fontSize: 15,
+  modePillActive: {
+    backgroundColor: Colors.green,
+    borderColor: Colors.green,
+  },
+  modePillActivePurple: {
+    backgroundColor: Colors.purple,
+    borderColor: Colors.purple,
+  },
+  modeText: {
+    fontSize: 12,
     fontWeight: '800',
     color: Colors.textPrimary,
-    textAlign: 'center',
+  },
+  modeTextActive: {
+    color: '#FFFFFF',
+  },
+  mascotWrap: {
+    paddingVertical: 4,
+    alignItems: 'center',
   },
   grid: {
     flex: 1,

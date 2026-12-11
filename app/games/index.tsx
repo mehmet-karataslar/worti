@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNavBar } from '../../src/components';
+import { PlaygroundBackdrop, WortiMascot, type MascotMood } from '../../src/components/games';
 import {
   getAllWords,
   getCategories,
@@ -17,11 +18,20 @@ import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { Colors, Radii, Shadows, Spacing } from '../../src/theme';
 
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
 const AGE_PRESETS: Array<{ choices: 2 | 3 | 4; label: string; sub: string; color: string }> = [
-  { choices: 2, label: '3 Jahre', sub: '2 Bilder', color: Colors.green },
-  { choices: 3, label: '4 Jahre', sub: '3 Bilder', color: Colors.blue },
-  { choices: 4, label: '5 Jahre', sub: '4 Bilder', color: Colors.purple },
+  { choices: 2, label: '3 J.', sub: '2 Bilder', color: Colors.green },
+  { choices: 3, label: '4 J.', sub: '3 Bilder', color: Colors.blue },
+  { choices: 4, label: '5 J.', sub: '4 Bilder', color: Colors.purple },
 ];
+
+type AdventureRoute =
+  | '/games/balloon-pop'
+  | '/games/word-adventure'
+  | '/games/guess-the-sound'
+  | '/games/match-photos'
+  | '/games/listen-and-find';
 
 export default function GamesHubScreen() {
   const { category: initialCat } = useLocalSearchParams<{ category?: string }>();
@@ -29,14 +39,41 @@ export default function GamesHubScreen() {
   const layout = useResponsiveLayout();
   const categories = useMemo(() => getCategories(), []);
   const [selectedCat, setSelectedCat] = useState<string | null>(initialCat ?? null);
+  const [mascotMood, setMascotMood] = useState<MascotMood>('happy');
+
   const gameStats = useAppStore((s) => s.gameStats);
   const progressMap = useAppStore((s) => s.progressMap);
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
+  const playInstruction = useAppStore((s) => s.playInstruction);
+  const playCategoryAudio = useAppStore((s) => s.playCategoryAudio);
+
+  const surprisePulse = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     if (initialCat) setSelectedCat(initialCat);
   }, [initialCat]);
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(surprisePulse, {
+          toValue: 1.03,
+          duration: 1100,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(surprisePulse, {
+          toValue: 1,
+          duration: 1100,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [surprisePulse]);
 
   const counts = useMemo(() => {
     const words = selectedCat ? getWordsByCategory(selectedCat) : getAllWords();
@@ -52,7 +89,8 @@ export default function GamesHubScreen() {
   }, [selectedCat]);
 
   const learnedWordsCount = useMemo(
-    () => Object.values(progressMap).filter((p) => p.listenCount > 0 || p.correctGameCount > 0).length,
+    () =>
+      Object.values(progressMap).filter((p) => p.listenCount > 0 || p.correctGameCount > 0).length,
     [progressMap],
   );
 
@@ -63,240 +101,340 @@ export default function GamesHubScreen() {
     return { title: 'Entdecker', icon: 'sparkles' as const, color: Colors.blue };
   }, [gameStats.correctRounds]);
 
-  const launchGame = (
-    path:
-      | '/games/word-adventure'
-      | '/games/listen-and-find'
-      | '/games/guess-the-sound'
-      | '/games/match-photos',
-  ) => {
+  const launchGame = (path: AdventureRoute) => {
     const query = selectedCat ? `?category=${selectedCat}` : '';
     router.push(`${path}${query}` as never);
   };
 
-  const shellWidth = layout.isDesktop ? 1040 : layout.containerMaxWidth;
+  const launchSurpriseGame = () => {
+    const worlds: AdventureRoute[] = [
+      '/games/balloon-pop',
+      '/games/word-adventure',
+      '/games/guess-the-sound',
+      '/games/match-photos',
+    ];
+    const picked = worlds[Math.floor(Math.random() * worlds.length)];
+    launchGame(picked);
+  };
+
+  const handleSelectCategory = (catId: string | null) => {
+    setSelectedCat(catId);
+    if (catId) {
+      setMascotMood('celebrate');
+      void playCategoryAudio(catId);
+    } else {
+      setMascotMood('happy');
+    }
+  };
+
+  const shellWidth = layout.isDesktop ? 1060 : layout.containerMaxWidth;
   const twoByTwo = layout.isWideRow;
 
-  const gameItems = [
+  const worldCards = [
     {
-      key: 'adventure',
+      key: 'balloon',
+      path: '/games/balloon-pop' as const,
+      color: Colors.blue,
+      accentLight: 'rgba(255,255,255,0.22)',
+      badge: 'NEU • HIMMEL',
+      title: 'Ballon-Pop!',
+      desc: 'Lass die bunten Foto-Ballons im Himmel platzen!',
+      meta: `${counts.total} Wörter im Himmel`,
+      stars: gameStats.byGame.balloon_pop?.correct ?? 0,
+      mainIcon: 'balloon' as const,
+      subIcon: 'cloudy' as const,
+    },
+    {
+      key: 'mystery',
       path: '/games/word-adventure' as const,
       color: Colors.purple,
-      icon: 'sparkles' as const,
-      badge: 'LERNEN & SPIELEN',
-      title: 'Wort-Abenteuer',
-      desc: 'Erst 3 Wörter kennenlernen, dann spielerisch finden!',
-      meta: `${counts.total} Wörter zum Entdecken`,
+      accentLight: 'rgba(255,255,255,0.22)',
+      badge: 'LERNEN & STAUNEN',
+      title: 'Zauber-Kiste',
+      desc: 'Klopf an die Kiste und entdecke 3 neue Wörter!',
+      meta: `${counts.total} Überraschungen`,
       stars: gameStats.byGame.word_adventure?.correct ?? 0,
-      a11y: 'Wort-Abenteuer starten',
+      mainIcon: 'gift' as const,
+      subIcon: 'sparkles' as const,
     },
     {
-      key: 'listen',
-      path: '/games/listen-and-find' as const,
-      color: Colors.blue,
-      icon: 'ear' as const,
-      badge: 'HÖREN',
-      title: 'Hör zu & finde',
-      desc: 'Höre das deutsche Wort und tippe auf das richtige Foto!',
-      meta: `${counts.total} Wörter bereit`,
-      stars: gameStats.byGame.listen_find?.correct ?? 0,
-      a11y: 'Hör zu und finde starten',
-    },
-    {
-      key: 'sound',
+      key: 'concert',
       path: '/games/guess-the-sound' as const,
       color: Colors.orange,
-      icon: 'musical-notes' as const,
-      badge: 'GERÄUSCHE',
-      title: 'Erkenne das Geräusch',
-      desc: 'Welches Tier oder Ding klingt so? Rate mit!',
+      accentLight: 'rgba(255,255,255,0.22)',
+      badge: 'MUSIK & TIERE',
+      title: 'Geräusche-Konzert',
+      desc: 'Hör die Bühne an & rate, welches Tier klingt!',
       meta:
         counts.sounds >= 2
-          ? `${counts.sounds} Geräusche im Thema`
-          : `Alle ${counts.allSounds} Geräusche`,
+          ? `${counts.sounds} Klänge im Thema`
+          : `Alle ${counts.allSounds} Klänge`,
       stars: gameStats.byGame.guess_sound?.correct ?? 0,
-      a11y: 'Erkenne das Geräusch starten',
+      mainIcon: 'musical-notes' as const,
+      subIcon: 'mic' as const,
     },
     {
-      key: 'match',
+      key: 'memory',
       path: '/games/match-photos' as const,
       color: Colors.green,
-      icon: 'images' as const,
-      badge: 'MEMORY',
-      title: 'Finde das Paar',
-      desc: 'Finde zwei echte Fotos vom selben Tier oder Ding!',
+      accentLight: 'rgba(255,255,255,0.22)',
+      badge: 'VERSTECKEN',
+      title: 'Foto-Memory',
+      desc: 'Drehe Zauberkarten um & finde gleiche Fotos!',
       meta:
         counts.alts >= 3
-          ? `${counts.alts} Fotopaare im Thema`
+          ? `${counts.alts} Fotopaare`
           : `Alle ${counts.allAlts} Fotopaare`,
       stars: gameStats.byGame.match_photos?.correct ?? 0,
-      a11y: 'Finde das Paar starten',
+      mainIcon: 'images' as const,
+      subIcon: 'star' as const,
     },
   ];
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={[styles.shell, { maxWidth: shellWidth }]}>
-        <View style={[styles.header, { paddingHorizontal: layout.horizontalPadding }]}>
-          <View>
-            <Text style={styles.title}>Spielen</Text>
-            <Text style={styles.subtitleText}>
-              {learnedWordsCount} Wörter entdeckt
-            </Text>
+    <PlaygroundBackdrop variant="sky">
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <View style={[styles.shell, { maxWidth: shellWidth }]}>
+          {/* Top Title & Schatz-Sterne Header */}
+          <View style={[styles.header, { paddingHorizontal: layout.horizontalPadding }]}>
+            <View>
+              <Text style={styles.title}>Worti Spielwelt</Text>
+              <Text style={styles.subtitleText}>{learnedWordsCount} Wörter entdeckt</Text>
+            </View>
+            <View style={styles.treasureBadge}>
+              <Ionicons name={levelInfo.icon} size={18} color={levelInfo.color} />
+              <Text style={styles.levelText}>{levelInfo.title}</Text>
+              <View style={styles.starDivider} />
+              <Ionicons name="star" size={17} color={Colors.orange} />
+              <Text style={styles.streakText}>{gameStats.correctRounds}</Text>
+            </View>
           </View>
-          <View style={styles.levelBadge}>
-            <Ionicons name={levelInfo.icon} size={18} color={levelInfo.color} />
-            <Text style={styles.levelText}>{levelInfo.title}</Text>
-            <View style={styles.starDivider} />
-            <Ionicons name="star" size={17} color={Colors.orange} />
-            <Text style={styles.streakText}>{gameStats.correctRounds}</Text>
-          </View>
-        </View>
 
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <View style={[styles.ageSection, { paddingHorizontal: layout.horizontalPadding }]}>
-            <Text style={styles.sectionLabel}>Alter & Schwierigkeit</Text>
-            <View style={styles.ageRow}>
-              {AGE_PRESETS.map((preset) => {
-                const active = settings.gameChoices === preset.choices;
+          <ScrollView showsVerticalScrollIndicator={false}>
+            {/* Living Mascot Stage */}
+            <View style={[styles.heroStage, { paddingHorizontal: layout.horizontalPadding }]}>
+              <WortiMascot
+                mood={mascotMood}
+                size="md"
+                speech="Hallo! Welches Abenteuer spielen wir heute?"
+                onPress={() => {
+                  setMascotMood('celebrate');
+                  void playInstruction('greeting', 'hub-greeting');
+                }}
+              />
+            </View>
+
+            {/* Quick Surprise Launcher for 1-tap play */}
+            <View style={{ paddingHorizontal: layout.horizontalPadding }}>
+              <Animated.View style={{ transform: [{ scale: surprisePulse }] }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Überraschungs-Spiel starten"
+                  onPress={launchSurpriseGame}
+                  style={({ pressed }) => [styles.surpriseBtn, pressed && styles.pressed]}
+                >
+                  <View style={styles.surpriseIconCircle}>
+                    <Ionicons name="dice" size={26} color={Colors.pink} />
+                  </View>
+                  <View style={styles.surpriseTextCol}>
+                    <Text style={styles.surpriseTitle}>Überraschungs-Spiel!</Text>
+                    <Text style={styles.surpriseSub}>
+                      Einmal tippen und sofort losspielen
+                    </Text>
+                  </View>
+                  <Ionicons name="play-circle" size={38} color="#FFFFFF" />
+                </Pressable>
+              </Animated.View>
+            </View>
+
+            {/* Age / Choice Difficulty Pills */}
+            <View style={[styles.ageSection, { paddingHorizontal: layout.horizontalPadding }]}>
+              <Text style={styles.sectionLabel}>Alter & Schwierigkeit</Text>
+              <View style={styles.ageRow}>
+                {AGE_PRESETS.map((preset) => {
+                  const active = settings.gameChoices === preset.choices;
+                  return (
+                    <Pressable
+                      key={preset.choices}
+                      accessibilityRole="button"
+                      onPress={() => void updateSettings({ gameChoices: preset.choices })}
+                      style={({ pressed }) => [
+                        styles.agePill,
+                        active && { backgroundColor: preset.color, borderColor: preset.color },
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Ionicons
+                        name="star"
+                        size={14}
+                        color={active ? '#FFFFFF' : preset.color}
+                      />
+                      <Text style={[styles.ageLabel, active && styles.ageTextActive]}>
+                        {preset.label}
+                      </Text>
+                      <Text style={[styles.ageSub, active && styles.ageSubActive]}>
+                        • {preset.sub}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Visual Sticker Category Carousel */}
+            <Text style={[styles.sectionLabel, { paddingHorizontal: layout.horizontalPadding }]}>
+              Themenwelt wählen
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[
+                styles.stickerCarousel,
+                { paddingHorizontal: layout.horizontalPadding },
+              ]}
+            >
+              <Pressable
+                onPress={() => handleSelectCategory(null)}
+                style={styles.stickerItem}
+              >
+                <View
+                  style={[
+                    styles.stickerRing,
+                    !selectedCat && { borderColor: Colors.purple, backgroundColor: Colors.purple },
+                  ]}
+                >
+                  <Ionicons
+                    name="earth"
+                    size={26}
+                    color={!selectedCat ? '#FFFFFF' : Colors.purple}
+                  />
+                </View>
+                <Text style={[styles.stickerName, !selectedCat && styles.stickerNameActive]}>
+                  Alle
+                </Text>
+              </Pressable>
+
+              {categories.map((cat) => {
+                const active = selectedCat === cat.id;
+                const { cover } = getCategoryMedia(cat.id);
                 return (
                   <Pressable
-                    key={preset.choices}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${preset.label}, ${preset.sub}`}
-                    onPress={() => void updateSettings({ gameChoices: preset.choices })}
-                    style={({ pressed }) => [
-                      styles.agePill,
-                      active && { backgroundColor: preset.color, borderColor: preset.color },
-                      pressed && styles.pressed,
-                    ]}
+                    key={cat.id}
+                    onPress={() => handleSelectCategory(cat.id)}
+                    style={styles.stickerItem}
                   >
-                    <Ionicons
-                      name="star"
-                      size={14}
-                      color={active ? Colors.textOnColor : preset.color}
-                    />
-                    <Text style={[styles.ageLabel, active && styles.ageTextActive]}>
-                      {preset.label}
-                    </Text>
-                    <Text style={[styles.ageSub, active && styles.ageSubActive]}>
-                      • {preset.sub}
+                    <View
+                      style={[
+                        styles.stickerRing,
+                        active && {
+                          borderColor: cat.accentColor,
+                          backgroundColor: cat.accentColor,
+                          transform: [{ scale: 1.07 }],
+                        },
+                      ]}
+                    >
+                      {cover ? (
+                        <Image source={cover} style={styles.stickerImg} contentFit="cover" />
+                      ) : null}
+                    </View>
+                    <Text
+                      style={[
+                        styles.stickerName,
+                        active && { color: cat.accentColor, fontWeight: '900' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {cat.germanName}
                     </Text>
                   </Pressable>
                 );
               })}
-            </View>
-          </View>
+            </ScrollView>
 
-          <Text style={[styles.sectionLabel, { paddingHorizontal: layout.horizontalPadding }]}>
-            Thema wählen
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.filterRow,
-              { paddingHorizontal: layout.horizontalPadding },
-            ]}
-          >
-            <Pressable
-              onPress={() => setSelectedCat(null)}
-              style={[styles.catPill, !selectedCat && styles.catPillActive]}
+            {/* 4 Illustrated Adventure Worlds */}
+            <View
+              style={[
+                styles.worldsContainer,
+                { paddingHorizontal: layout.horizontalPadding },
+                twoByTwo && styles.worldsGridWide,
+              ]}
             >
-              <View style={[styles.allIconCircle, !selectedCat && styles.allIconCircleActive]}>
-                <Ionicons
-                  name="globe-outline"
-                  size={20}
-                  color={!selectedCat ? Colors.purple : Colors.textPrimary}
-                />
-              </View>
-              <Text style={[styles.catPillText, !selectedCat && styles.catPillTextActive]}>
-                Alle
-              </Text>
-            </Pressable>
-
-            {categories.map((cat) => {
-              const active = selectedCat === cat.id;
-              const { cover } = getCategoryMedia(cat.id);
-              return (
+              {worldCards.map((w) => (
                 <Pressable
-                  key={cat.id}
-                  onPress={() => setSelectedCat(cat.id)}
-                  style={[
-                    styles.catPill,
-                    active && { backgroundColor: cat.accentColor, borderColor: cat.accentColor },
+                  key={w.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${w.title} starten`}
+                  onPress={() => launchGame(w.path)}
+                  style={({ pressed }) => [
+                    styles.worldCard,
+                    twoByTwo && styles.worldCardGrid,
+                    { backgroundColor: w.color },
+                    pressed && styles.pressed,
                   ]}
                 >
-                  {cover ? (
-                    <Image source={cover} style={styles.catThumb} contentFit="cover" />
-                  ) : null}
-                  <Text style={[styles.catPillText, active && styles.catPillTextActive]}>
-                    {cat.germanName}
-                  </Text>
+                  {/* Illustrated Floating Mini-Scene */}
+                  <View pointerEvents="none" style={styles.sceneBubbleBig} />
+                  <View pointerEvents="none" style={styles.sceneSubIcon}>
+                    <Ionicons name={w.subIcon} size={62} color="rgba(255,255,255,0.18)" />
+                  </View>
+
+                  <View style={styles.worldTopRow}>
+                    <View style={styles.worldBadge}>
+                      <Text style={[styles.worldBadgeText, { color: w.color }]}>{w.badge}</Text>
+                    </View>
+                    <View style={styles.worldStarPill}>
+                      <Ionicons name="star" size={13} color={Colors.orange} />
+                      <Text style={styles.worldStarText}>{w.stars}</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.worldMainRow}>
+                    <View style={styles.worldIconBox}>
+                      <Ionicons name={w.mainIcon} size={34} color={w.color} />
+                    </View>
+                    <View style={styles.worldInfo}>
+                      <Text style={styles.worldTitle}>{w.title}</Text>
+                      <Text style={styles.worldDesc}>{w.desc}</Text>
+                      <Text style={styles.worldMeta}>{w.meta}</Text>
+                    </View>
+                    <Ionicons name="play-circle" size={40} color="#FFFFFF" />
+                  </View>
                 </Pressable>
-              );
-            })}
-          </ScrollView>
+              ))}
+            </View>
 
-          <View
-            style={[
-              styles.cardsContainer,
-              { paddingHorizontal: layout.horizontalPadding },
-              twoByTwo && styles.cardsGridWide,
-            ]}
-          >
-            {gameItems.map((g) => (
+            {/* Classic Listen & Find Sleek Secondary Pill */}
+            <View style={[styles.classicWrap, { paddingHorizontal: layout.horizontalPadding }]}>
               <Pressable
-                key={g.key}
                 accessibilityRole="button"
-                accessibilityLabel={g.a11y}
-                onPress={() => launchGame(g.path)}
-                style={({ pressed }) => [
-                  styles.gameCard,
-                  twoByTwo && styles.gameCardGrid,
-                  { backgroundColor: g.color },
-                  pressed && styles.pressed,
-                ]}
+                accessibilityLabel="Hör zu und finde Klassisch starten"
+                onPress={() => launchGame('/games/listen-and-find')}
+                style={({ pressed }) => [styles.classicPill, pressed && styles.pressed]}
               >
-                <View pointerEvents="none" style={styles.decorCircleLarge} />
-                <View pointerEvents="none" style={styles.decorCircleSmall} />
-
-                <View style={styles.cardTopRow}>
-                  <View style={styles.badgePill}>
-                    <Text style={[styles.badgeText, { color: g.color }]}>{g.badge}</Text>
-                  </View>
-                  <View style={styles.gameStarPill}>
-                    <Ionicons name="star" size={13} color={Colors.orange} />
-                    <Text style={styles.gameStarText}>{g.stars}</Text>
-                  </View>
+                <View style={styles.classicIcon}>
+                  <Ionicons name="ear" size={20} color={Colors.blue} />
                 </View>
-
-                <View style={styles.cardMainRow}>
-                  <View style={styles.gameIconBox}>
-                    <Ionicons name={g.icon} size={32} color={g.color} />
-                  </View>
-                  <View style={styles.gameInfo}>
-                    <Text style={styles.gameTitle}>{g.title}</Text>
-                    <Text style={styles.gameDesc}>{g.desc}</Text>
-                    <Text style={styles.gameMeta}>{g.meta}</Text>
-                  </View>
-                  <Ionicons name="play-circle" size={40} color={Colors.textOnColor} />
+                <View style={styles.classicTextCol}>
+                  <Text style={styles.classicTitle}>Hör zu & finde (Klassisch)</Text>
+                  <Text style={styles.classicSub}>
+                    Direktes Fotokarten-Quiz • {gameStats.byGame.listen_find?.correct ?? 0} Sterne
+                  </Text>
                 </View>
+                <Ionicons name="chevron-forward" size={22} color={Colors.textSecondary} />
               </Pressable>
-            ))}
-          </View>
-        </ScrollView>
-      </View>
+            </View>
+          </ScrollView>
+        </View>
 
-      <BottomNavBar activeTab="games" />
-    </SafeAreaView>
+        <BottomNavBar activeTab="games" />
+      </SafeAreaView>
+    </PlaygroundBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   shell: {
     flex: 1,
@@ -312,7 +450,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: {
-    fontSize: 30,
+    fontSize: 28,
     fontWeight: '900',
     color: Colors.textPrimary,
   },
@@ -321,16 +459,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.textSecondary,
   },
-  levelBadge: {
+  treasureBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     backgroundColor: Colors.surface,
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: Radii.pill,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
     ...Shadows.card,
   },
   levelText: {
@@ -345,13 +483,50 @@ const styles = StyleSheet.create({
     marginHorizontal: 2,
   },
   streakText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '900',
     color: Colors.textPrimary,
   },
-  ageSection: {
+  heroStage: {
+    paddingVertical: Spacing.xs,
+    alignItems: 'center',
+  },
+  surpriseBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: Colors.pink,
+    borderRadius: Radii.xl,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
     marginTop: Spacing.xs,
-    marginBottom: Spacing.xs,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    ...Shadows.floating,
+  },
+  surpriseIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  surpriseTextCol: {
+    flex: 1,
+  },
+  surpriseTitle: {
+    fontSize: 19,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  surpriseSub: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.92)',
+  },
+  ageSection: {
+    marginTop: Spacing.sm,
   },
   sectionLabel: {
     marginTop: Spacing.xs,
@@ -390,67 +565,57 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   ageTextActive: {
-    color: Colors.textOnColor,
+    color: '#FFFFFF',
   },
   ageSubActive: {
     color: 'rgba(255,255,255,0.9)',
   },
-  filterRow: {
+  stickerCarousel: {
     paddingVertical: Spacing.sm,
-    gap: 10,
+    gap: 12,
   },
-  catPill: {
-    flexDirection: 'row',
+  stickerItem: {
+    width: 66,
     alignItems: 'center',
-    gap: 8,
+    gap: 5,
+  },
+  stickerRing: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    padding: 3,
     backgroundColor: Colors.surface,
-    borderRadius: Radii.pill,
-    paddingVertical: 6,
-    paddingLeft: 6,
-    paddingRight: 14,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    ...Shadows.card,
-  },
-  catPillActive: {
-    backgroundColor: Colors.purple,
-    borderColor: Colors.purple,
-  },
-  allIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.surfaceMuted,
+    borderWidth: 2.5,
+    borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.card,
   },
-  allIconCircleActive: {
-    backgroundColor: Colors.surface,
+  stickerImg: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
-  catThumb: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-  },
-  catPillText: {
-    fontSize: 14,
-    fontWeight: '800',
+  stickerName: {
+    fontSize: 11,
+    fontWeight: '700',
     color: Colors.textPrimary,
+    textAlign: 'center',
   },
-  catPillTextActive: {
-    color: Colors.textOnColor,
+  stickerNameActive: {
+    color: Colors.purple,
+    fontWeight: '900',
   },
-  cardsContainer: {
-    paddingVertical: Spacing.sm,
+  worldsContainer: {
+    paddingTop: Spacing.xs,
     gap: Spacing.md,
-    paddingBottom: 110,
   },
-  cardsGridWide: {
+  worldsGridWide: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
   },
-  gameCard: {
+  worldCard: {
     position: 'relative',
     overflow: 'hidden',
     borderRadius: Radii.xl,
@@ -459,45 +624,41 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
     ...Shadows.floating,
   },
-  gameCardGrid: {
+  worldCardGrid: {
     width: '48.8%',
   },
-  decorCircleLarge: {
+  sceneBubbleBig: {
     position: 'absolute',
-    width: 130,
-    height: 130,
-    borderRadius: 65,
+    width: 132,
+    height: 132,
+    borderRadius: 66,
     backgroundColor: 'rgba(255,255,255,0.14)',
-    right: -30,
-    bottom: -40,
+    right: -28,
+    bottom: -36,
   },
-  decorCircleSmall: {
+  sceneSubIcon: {
     position: 'absolute',
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    left: -18,
-    top: -18,
+    right: 46,
+    bottom: -8,
   },
-  cardTopRow: {
+  worldTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 10,
   },
-  badgePill: {
+  worldBadge: {
     backgroundColor: Colors.surface,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: Radii.pill,
   },
-  badgeText: {
+  worldBadgeText: {
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 0.4,
   },
-  gameStarPill: {
+  worldStarPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -506,48 +667,86 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: Radii.pill,
   },
-  gameStarText: {
+  worldStarText: {
     fontSize: 12,
     fontWeight: '900',
     color: Colors.textPrimary,
   },
-  cardMainRow: {
+  worldMainRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
   },
-  gameIconBox: {
-    width: 62,
-    height: 62,
-    borderRadius: 20,
+  worldIconBox: {
+    width: 64,
+    height: 64,
+    borderRadius: 22,
     backgroundColor: Colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     ...Shadows.card,
   },
-  gameInfo: {
+  worldInfo: {
     flex: 1,
   },
-  gameTitle: {
-    fontSize: 21,
+  worldTitle: {
+    fontSize: 22,
     fontWeight: '900',
-    color: Colors.textOnColor,
+    color: '#FFFFFF',
   },
-  gameDesc: {
+  worldDesc: {
     marginTop: 4,
     fontSize: 14,
     fontWeight: '600',
     color: 'rgba(255,255,255,0.95)',
     lineHeight: 19,
   },
-  gameMeta: {
+  worldMeta: {
     marginTop: 6,
     fontSize: 12,
     fontWeight: '800',
     color: 'rgba(255,255,255,0.88)',
   },
+  classicWrap: {
+    paddingTop: Spacing.md,
+    paddingBottom: 112,
+  },
+  classicPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    borderRadius: Radii.lg,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    ...Shadows.card,
+  },
+  classicIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#EDF4FB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  classicTextCol: {
+    flex: 1,
+  },
+  classicTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  classicSub: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+    marginTop: 1,
+  },
   pressed: {
     transform: [{ scale: 0.97 }],
-    opacity: 0.93,
+    opacity: 0.92,
   },
 });

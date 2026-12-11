@@ -1,4 +1,6 @@
 import type {
+  BalloonItem,
+  BalloonPopRound,
   GuessSoundRound,
   ListenAndFindRound,
   MatchPhotoCard,
@@ -224,4 +226,30 @@ export function generateWordAdventureSession(
   }
 
   return { teachWords, questions };
+}
+
+const BALLOON_COLORS = ['#5197D5', '#E99B45', '#DE8293', '#75AB68', '#A68BD0'] as const;
+
+/**
+ * Generates a round of Balloon-Pop with distinct vibrant balloon colors, lanes, and staggered bob timing.
+ */
+export function generateBalloonPopRound(
+  pool: readonly Word[],
+  choiceCount = 4,
+  recentIds: readonly string[] = [],
+  rng: RngFn = Math.random,
+): BalloonPopRound | null {
+  const base = generateListenAndFindRound(pool, choiceCount, recentIds, rng);
+  if (!base) return null;
+  const palette = shuffleArray(BALLOON_COLORS, rng);
+  const balloons: BalloonItem[] = base.choices.map((word, idx) => ({
+    word,
+    color: palette[idx % palette.length],
+    lane: idx,
+    bobDuration: 2100 + idx * 320,
+  }));
+  return {
+    target: base.target,
+    balloons,
+  };
 }

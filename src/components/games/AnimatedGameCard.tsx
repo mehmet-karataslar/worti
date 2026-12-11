@@ -169,7 +169,7 @@ export function AnimatedGameCard({
         ]}
       >
         {imageSource ? (
-          <Image source={imageSource} style={styles.image} contentFit="cover" transition={150} />
+          <Image source={imageSource} style={styles.image} contentFit="contain" transition={150} />
         ) : (
           <View style={styles.placeholder}>
             <Ionicons name="image-outline" size={34} color={Colors.textMuted} />
@@ -218,12 +218,14 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: Radii.lg,
     overflow: 'hidden',
+    padding: 6,
     backgroundColor: Colors.surface,
     ...Shadows.card,
   },
   image: {
     width: '100%',
     height: '100%',
+    borderRadius: Radii.md,
   },
   placeholder: {
     flex: 1,

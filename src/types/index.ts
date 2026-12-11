@@ -65,7 +65,12 @@ export interface WordProgress {
   lastSeenAt: number;
 }
 
-export type GameType = 'word_adventure' | 'listen_find' | 'guess_sound' | 'match_photos';
+export type GameType =
+  | 'balloon_pop'
+  | 'word_adventure'
+  | 'listen_find'
+  | 'guess_sound'
+  | 'match_photos';
 
 export interface GameStatsSummary {
   totalRounds: number;
@@ -112,4 +117,16 @@ export interface WordAdventureQuestion {
 export interface WordAdventureSession {
   teachWords: Word[];
   questions: WordAdventureQuestion[];
+}
+
+export interface BalloonItem {
+  word: Word;
+  color: string;
+  lane: number;
+  bobDuration: number;
+}
+
+export interface BalloonPopRound {
+  target: Word;
+  balloons: BalloonItem[];
 }

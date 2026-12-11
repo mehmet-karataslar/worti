@@ -8,8 +8,11 @@ import {
   AnimatedGameCard,
   CelebrationBurst,
   GameProgressStars,
+  PlaygroundBackdrop,
   PulsingSoundOrb,
   SessionRewardModal,
+  WortiMascot,
+  type MascotMood,
 } from '../../src/components/games';
 import type { PlayStep } from '../../src/core/audio';
 import {
@@ -58,6 +61,7 @@ export default function ListenAndFindScreen() {
   const [burstTrigger, setBurstTrigger] = useState(0);
   const [practicedWords, setPracticedWords] = useState<Word[]>([]);
   const [showReward, setShowReward] = useState(false);
+  const [mascotMood, setMascotMood] = useState<MascotMood>('idle');
 
   const loggedWrongRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -90,6 +94,7 @@ export default function ListenAndFindScreen() {
 
   useEffect(() => {
     if (round?.target && !showReward) {
+      setMascotMood('idle');
       playPrompt(round.target);
     }
     return () => {
@@ -126,6 +131,7 @@ export default function ListenAndFindScreen() {
     if (!round || solved || showReward) return;
     if (choice.id === round.target.id) {
       setSolved(true);
+      setMascotMood('celebrate');
       const nextStars = stars + 1;
       setStars(nextStars);
       setStreak((s) => s + 1);
@@ -160,6 +166,7 @@ export default function ListenAndFindScreen() {
     } else if (!wrongIds.includes(choice.id)) {
       setWrongIds((prev) => [...prev, choice.id]);
       setStreak(0);
+      setMascotMood('encourage');
       if (!loggedWrongRef.current) {
         loggedWrongRef.current = true;
         void recordGameOutcome('listen_find', round.target.id, category ?? null, false);
@@ -184,107 +191,121 @@ export default function ListenAndFindScreen() {
   const boardMaxWidth = layout.gameCardSize * 2 + layout.gridGap + layout.horizontalPadding * 2;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScreenHeader
-        title="Hör zu & finde"
-        subtitle={catInfo?.germanTitle}
-        accentColor={Colors.blue}
-        maxWidth={layout.narrowMaxWidth}
-        rightSlot={
-          <View style={styles.streakBadge}>
-            <Ionicons name="flame" size={16} color={Colors.orange} />
-            <Text style={styles.streakText}>{streak}</Text>
+    <PlaygroundBackdrop variant="sky">
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <ScreenHeader
+          title="Hör zu & finde"
+          subtitle={catInfo?.germanTitle}
+          accentColor={Colors.blue}
+          maxWidth={layout.narrowMaxWidth}
+          rightSlot={
+            <View style={styles.streakBadge}>
+              <Ionicons name="flame" size={16} color={Colors.orange} />
+              <Text style={styles.streakText}>{streak}</Text>
+            </View>
+          }
+        />
+
+        <View style={[styles.shell, { maxWidth: layout.narrowMaxWidth }]}>
+          <CelebrationBurst trigger={burstTrigger} />
+
+          <View style={styles.starsWrap}>
+            <GameProgressStars total={SESSION_GOAL} filled={stars} accentColor={Colors.blue} />
           </View>
-        }
-      />
 
-      <View style={[styles.shell, { maxWidth: layout.narrowMaxWidth }]}>
-        <CelebrationBurst trigger={burstTrigger} />
+          <View style={[styles.mascotWrap, { paddingHorizontal: layout.horizontalPadding }]}>
+            <WortiMascot
+              mood={mascotMood}
+              size="sm"
+              speech={
+                solved
+                  ? `Richtig! ${formatGermanDisplay(round.target.german.fullName)}!`
+                  : `Findest du ${questionTarget}?`
+              }
+              onPress={() => playPrompt(round.target)}
+            />
+          </View>
 
-        <View style={styles.starsWrap}>
-          <GameProgressStars total={SESSION_GOAL} filled={stars} accentColor={Colors.blue} />
+          <View style={[styles.orbWrap, { paddingHorizontal: layout.horizontalPadding }]}>
+            <PulsingSoundOrb
+              label={`Wo ist ${questionTarget}?`}
+              sublabel="Tippe zum Anhören"
+              color={Colors.blue}
+              isPlaying={currentlyPlayingTag?.startsWith('game-prompt') ?? false}
+              onPress={() => playPrompt(round.target)}
+            />
+          </View>
+
+          <View
+            style={[
+              styles.grid,
+              {
+                maxWidth: boardMaxWidth,
+                gap: layout.gridGap,
+                paddingHorizontal: layout.horizontalPadding,
+              },
+            ]}
+          >
+            {round.choices.map((choice) => {
+              const media = getWordMedia(choice.id);
+              const img = media.image ?? media.thumbnail;
+              const isWrong = wrongIds.includes(choice.id);
+              const isWinner = solved && choice.id === round.target.id;
+              const showHint =
+                !solved &&
+                choice.id === round.target.id &&
+                (wrongIds.length >= 2 || wrongIds.length >= round.choices.length - 1);
+
+              const cardState = isWinner
+                ? 'winner'
+                : isWrong
+                  ? 'wrong'
+                  : showHint
+                    ? 'hint'
+                    : 'idle';
+
+              return (
+                <AnimatedGameCard
+                  key={choice.id}
+                  imageSource={img}
+                  size={layout.gameCardSize}
+                  label={formatGermanDisplay(choice.german.fullName)}
+                  article={choice.german.article}
+                  state={cardState}
+                  accentColor={Colors.blue}
+                  disabled={solved}
+                  accessibilityLabel={formatGermanDisplay(choice.german.fullName)}
+                  onPress={() => handleChoice(choice)}
+                />
+              );
+            })}
+          </View>
         </View>
 
-        <View style={[styles.orbWrap, { paddingHorizontal: layout.horizontalPadding }]}>
-          <PulsingSoundOrb
-            label={`Wo ist ${questionTarget}?`}
-            sublabel="Tippe zum Anhören"
-            color={Colors.blue}
-            isPlaying={currentlyPlayingTag?.startsWith('game-prompt') ?? false}
-            onPress={() => playPrompt(round.target)}
-          />
-        </View>
-
-        <View
-          style={[
-            styles.grid,
-            {
-              maxWidth: boardMaxWidth,
-              gap: layout.gridGap,
-              paddingHorizontal: layout.horizontalPadding,
-            },
-          ]}
-        >
-          {round.choices.map((choice) => {
-            const media = getWordMedia(choice.id);
-            const img = media.image ?? media.thumbnail;
-            const isWrong = wrongIds.includes(choice.id);
-            const isWinner = solved && choice.id === round.target.id;
-            const showHint =
-              !solved &&
-              choice.id === round.target.id &&
-              (wrongIds.length >= 2 || wrongIds.length >= round.choices.length - 1);
-
-            const cardState = isWinner
-              ? 'winner'
-              : isWrong
-                ? 'wrong'
-                : showHint
-                  ? 'hint'
-                  : 'idle';
-
-            return (
-              <AnimatedGameCard
-                key={choice.id}
-                imageSource={img}
-                size={layout.gameCardSize}
-                label={formatGermanDisplay(choice.german.fullName)}
-                article={choice.german.article}
-                state={cardState}
-                accentColor={Colors.blue}
-                disabled={solved}
-                accessibilityLabel={formatGermanDisplay(choice.german.fullName)}
-                onPress={() => handleChoice(choice)}
-              />
-            );
-          })}
-        </View>
-      </View>
-
-      <SessionRewardModal
-        visible={showReward}
-        title="Toll zugehört!"
-        subtitle="Diese Wörter hast du gerade geübt:"
-        accentColor={Colors.blue}
-        starsEarned={SESSION_GOAL}
-        practicedWords={practicedWords}
-        onPlayWord={(word) =>
-          void playWordPronunciation(word, {
-            includeNaturalSound: word.hasNaturalSound,
-            tag: `listen-reward:${word.id}`,
-          })
-        }
-        onPlayAgain={restartSession}
-        onBackToHub={() => router.back()}
-      />
-    </SafeAreaView>
+        <SessionRewardModal
+          visible={showReward}
+          title="Toll zugehört!"
+          subtitle="Diese Wörter hast du gerade geübt:"
+          accentColor={Colors.blue}
+          starsEarned={SESSION_GOAL}
+          practicedWords={practicedWords}
+          onPlayWord={(word) =>
+            void playWordPronunciation(word, {
+              includeNaturalSound: word.hasNaturalSound,
+              tag: `listen-reward:${word.id}`,
+            })
+          }
+          onPlayAgain={restartSession}
+          onBackToHub={() => router.back()}
+        />
+      </SafeAreaView>
+    </PlaygroundBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   shell: {
     flex: 1,
@@ -310,8 +331,12 @@ const styles = StyleSheet.create({
   starsWrap: {
     paddingVertical: Spacing.xs,
   },
+  mascotWrap: {
+    alignItems: 'center',
+    paddingBottom: 2,
+  },
   orbWrap: {
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.xs,
     alignItems: 'center',
   },
   grid: {

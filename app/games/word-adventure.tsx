@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,8 +10,12 @@ import {
   AnimatedGameCard,
   CelebrationBurst,
   GameProgressStars,
+  MysteryBox,
+  PlaygroundBackdrop,
   PulsingSoundOrb,
   SessionRewardModal,
+  WortiMascot,
+  type MascotMood,
 } from '../../src/components/games';
 import type { PlayStep } from '../../src/core/audio';
 import {
@@ -58,11 +63,15 @@ export default function WordAdventureScreen() {
   );
   const [phase, setPhase] = useState<AdventurePhase>('teach');
   const [teachIndex, setTeachIndex] = useState(0);
+  const [boxTaps, setBoxTaps] = useState(0);
+  const [boxOpened, setBoxOpened] = useState(false);
+
   const [questionIndex, setQuestionIndex] = useState(0);
   const [wrongIds, setWrongIds] = useState<string[]>([]);
   const [solved, setSolved] = useState(false);
   const [burstTrigger, setBurstTrigger] = useState(0);
   const [stars, setStars] = useState(0);
+  const [quizMood, setQuizMood] = useState<MascotMood>('idle');
 
   const loggedWrongRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -86,14 +95,16 @@ export default function WordAdventureScreen() {
       const woIst = getInstructionAudio('wo_ist');
       const pron = getWordMedia(target.id).pronunciation;
       if (settings.speechEngine === 'device') {
-        const steps: PlayStep[] = [
-          {
-            kind: 'speech',
-            text: `Wo ist ${target.german.fullName}?`,
-            fallbackAudio: woIst,
-          },
-        ];
-        void playSteps(steps, `adventure-quiz:${target.id}`);
+        void playSteps(
+          [
+            {
+              kind: 'speech',
+              text: `Wo ist ${target.german.fullName}?`,
+              fallbackAudio: woIst,
+            },
+          ],
+          `adventure-quiz:${target.id}`,
+        );
       } else {
         void playSteps(
           [
@@ -108,20 +119,21 @@ export default function WordAdventureScreen() {
   );
 
   useEffect(() => {
-    if (phase === 'teach' && teachWord) {
-      cardAnim.setValue(0.86);
+    if (phase === 'teach' && boxOpened && teachWord) {
+      cardAnim.setValue(0.6);
       Animated.spring(cardAnim, {
         toValue: 1,
-        friction: 5,
+        friction: 4,
         tension: 120,
         useNativeDriver: USE_NATIVE_DRIVER,
       }).start();
       speakTeachWord(teachWord);
     }
-  }, [phase, teachWord, cardAnim, speakTeachWord]);
+  }, [phase, boxOpened, teachWord, cardAnim, speakTeachWord]);
 
   useEffect(() => {
     if (phase === 'quiz' && currentQuestion?.target) {
+      setQuizMood('idle');
       speakQuizPrompt(currentQuestion.target);
     }
   }, [phase, currentQuestion, speakQuizPrompt]);
@@ -132,6 +144,35 @@ export default function WordAdventureScreen() {
       stopAudio();
     };
   }, [stopAudio]);
+
+  const handleBoxTap = () => {
+    if (boxOpened || !teachWord) return;
+    if (Platform.OS !== 'web') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    }
+    const nextTaps = boxTaps + 1;
+    if (nextTaps >= 2) {
+      setBoxTaps(2);
+      setBoxOpened(true);
+      setBurstTrigger((b) => b + 1);
+      void playSteps(
+        [{ kind: 'audio', source: getInstructionAudio('chime_success'), rate: 1.0 }],
+        `box-open:${teachWord.id}`,
+      );
+    } else {
+      setBoxTaps(nextTaps);
+      void playSteps(
+        [{ kind: 'audio', source: getInstructionAudio('chime_soft'), rate: 1.0 }],
+        `box-knock:${teachWord.id}`,
+      );
+    }
+  };
+
+  const selectTeachWord = (idx: number) => {
+    setTeachIndex(idx);
+    setBoxTaps(0);
+    setBoxOpened(false);
+  };
 
   const startFreshSession = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -151,10 +192,13 @@ export default function WordAdventureScreen() {
     );
     setPhase('teach');
     setTeachIndex(0);
+    setBoxTaps(0);
+    setBoxOpened(false);
     setQuestionIndex(0);
     setWrongIds([]);
     setSolved(false);
     setStars(0);
+    setQuizMood('idle');
     loggedWrongRef.current = false;
   }, [pool, progressMap, recentIds, session, settings.gameChoices]);
 
@@ -162,6 +206,8 @@ export default function WordAdventureScreen() {
     if (!session) return;
     if (teachIndex + 1 < session.teachWords.length) {
       setTeachIndex((idx) => idx + 1);
+      setBoxTaps(0);
+      setBoxOpened(false);
     } else {
       setPhase('quiz');
       setQuestionIndex(0);
@@ -177,6 +223,7 @@ export default function WordAdventureScreen() {
 
     if (choice.id === target.id) {
       setSolved(true);
+      setQuizMood('celebrate');
       setStars((s) => s + 1);
       setBurstTrigger((t) => t + 1);
 
@@ -208,6 +255,7 @@ export default function WordAdventureScreen() {
       }, 1700);
     } else if (!wrongIds.includes(choice.id)) {
       setWrongIds((prev) => [...prev, choice.id]);
+      setQuizMood('encourage');
       if (!loggedWrongRef.current) {
         loggedWrongRef.current = true;
         void recordGameOutcome('word_adventure', target.id, category ?? null, false);
@@ -228,285 +276,326 @@ export default function WordAdventureScreen() {
 
   if (!session) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScreenHeader
-          title="Wort-Abenteuer"
-          accentColor={Colors.purple}
-          maxWidth={layout.narrowMaxWidth}
-        />
-        <EmptyState
-          icon="sparkles-outline"
-          iconColor={Colors.purple}
-          title="Nicht genug Wörter"
-          description="Für dieses Thema werden mindestens zwei Wörter benötigt."
-        />
-      </SafeAreaView>
+      <PlaygroundBackdrop variant="magic">
+        <SafeAreaView style={styles.safe} edges={['top']}>
+          <ScreenHeader
+            title="Zauber-Kiste"
+            accentColor={Colors.purple}
+            maxWidth={layout.narrowMaxWidth}
+          />
+          <EmptyState
+            icon="gift-outline"
+            iconColor={Colors.purple}
+            title="Nicht genug Wörter"
+            description="Für dieses Thema werden mindestens zwei Wörter benötigt."
+          />
+        </SafeAreaView>
+      </PlaygroundBackdrop>
     );
   }
 
-  const teachPhotoSize = Math.min(layout.isMobile ? 250 : 300, Math.floor(layout.height * 0.34));
+  const teachPhotoSize = Math.min(layout.isMobile ? 236 : 290, Math.floor(layout.height * 0.31));
   const boardMaxWidth = layout.gameCardSize * 2 + layout.gridGap + layout.horizontalPadding * 2;
   const totalQuestions = session.questions.length;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScreenHeader
-        title="Wort-Abenteuer"
-        subtitle={catInfo?.germanTitle}
-        accentColor={Colors.purple}
-        maxWidth={layout.narrowMaxWidth}
-        rightSlot={
-          <View style={styles.phaseBadge}>
-            <Ionicons
-              name={phase === 'teach' ? 'book' : 'game-controller'}
-              size={15}
-              color={Colors.purple}
-            />
-            <Text style={styles.phaseBadgeText}>
-              {phase === 'teach' ? 'Entdecken' : 'Quiz'}
-            </Text>
-          </View>
-        }
-      />
-
-      {phase === 'teach' && teachWord ? (
-        <ScrollView
-          contentContainerStyle={[
-            styles.teachContainer,
-            { maxWidth: layout.narrowMaxWidth, paddingHorizontal: layout.horizontalPadding },
-          ]}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.stepsRow}>
-            {session.teachWords.map((w, idx) => {
-              const active = idx === teachIndex;
-              const done = idx < teachIndex;
-              return (
-                <Pressable
-                  key={w.id}
-                  onPress={() => setTeachIndex(idx)}
-                  style={[
-                    styles.stepBubble,
-                    done && styles.stepBubbleDone,
-                    active && styles.stepBubbleActive,
-                  ]}
-                >
-                  {done ? (
-                    <Ionicons name="checkmark" size={16} color={Colors.textOnColor} />
-                  ) : (
-                    <Text style={[styles.stepNum, active && styles.stepNumActive]}>
-                      {idx + 1}
-                    </Text>
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Text style={styles.teachPrompt}>Schau mal & hör zu!</Text>
-
-          <Animated.View
-            style={[
-              styles.teachCard,
-              {
-                width: Math.min(layout.effectiveContentWidth, 420),
-                transform: [{ scale: cardAnim }],
-              },
-            ]}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${formatGermanDisplay(teachWord.german.fullName)} anhören`}
-              onPress={() => speakTeachWord(teachWord)}
-              style={styles.teachPhotoFrame}
-            >
-              <Image
-                source={getWordMedia(teachWord.id).image ?? getWordMedia(teachWord.id).thumbnail}
-                style={{ width: teachPhotoSize, height: teachPhotoSize, borderRadius: Radii.lg }}
-                contentFit="cover"
-                transition={160}
+    <PlaygroundBackdrop variant="magic">
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <ScreenHeader
+          title="Zauber-Kiste"
+          subtitle={catInfo?.germanTitle}
+          accentColor={Colors.purple}
+          maxWidth={layout.narrowMaxWidth}
+          rightSlot={
+            <View style={styles.phaseBadge}>
+              <Ionicons
+                name={phase === 'teach' ? 'gift' : 'game-controller'}
+                size={15}
+                color={Colors.purple}
               />
-            </Pressable>
-
-            <View style={styles.wordTitleRow}>
-              {teachWord.german.article ? (
-                <View
-                  style={[
-                    styles.articlePill,
-                    { backgroundColor: getArticleColor(teachWord.german.article) },
-                  ]}
-                >
-                  <Text style={styles.articleText}>{teachWord.german.article}</Text>
-                </View>
-              ) : null}
-              <Text style={styles.wordText}>
-                {teachWord.german.singular || formatGermanDisplay(teachWord.german.fullName)}
+              <Text style={styles.phaseBadgeText}>
+                {phase === 'teach' ? 'Entdecken' : 'Quiz'}
               </Text>
             </View>
+          }
+        />
 
-            {settings.showTurkishSubtitle ? (
-              <Text style={styles.turkishHint}>{teachWord.turkish.name}</Text>
-            ) : null}
+        {phase === 'teach' && teachWord ? (
+          <ScrollView
+            contentContainerStyle={[
+              styles.teachContainer,
+              { maxWidth: layout.narrowMaxWidth, paddingHorizontal: layout.horizontalPadding },
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
+            <CelebrationBurst trigger={burstTrigger} />
 
-            <View style={styles.soundButtonsRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Wort hören"
-                onPress={() =>
-                  void playWordPronunciation(teachWord, {
-                    includeNaturalSound: false,
-                    tag: `adventure-btn:${teachWord.id}`,
-                  })
+            <View style={styles.stepsRow}>
+              {session.teachWords.map((w, idx) => {
+                const active = idx === teachIndex;
+                const done = idx < teachIndex;
+                return (
+                  <Pressable
+                    key={w.id}
+                    onPress={() => selectTeachWord(idx)}
+                    style={[
+                      styles.stepBubble,
+                      done && styles.stepBubbleDone,
+                      active && styles.stepBubbleActive,
+                    ]}
+                  >
+                    {done ? (
+                      <Ionicons name="checkmark" size={16} color={Colors.textOnColor} />
+                    ) : (
+                      <Text style={[styles.stepNum, active && styles.stepNumActive]}>
+                        {idx + 1}
+                      </Text>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.mascotBoxRow}>
+              <WortiMascot
+                mood={boxOpened ? 'happy' : 'idle'}
+                size="sm"
+                speech={
+                  boxOpened
+                    ? `Schau mal! ${formatGermanDisplay(teachWord.german.fullName)}!`
+                    : 'Was steckt wohl in der Kiste?'
                 }
-                style={({ pressed }) => [
-                  styles.soundBtn,
-                  { backgroundColor: Colors.blue },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Ionicons name="volume-high" size={22} color={Colors.textOnColor} />
-                <Text style={styles.soundBtnText}>Wort hören</Text>
-              </Pressable>
+                onPress={boxOpened ? () => speakTeachWord(teachWord) : undefined}
+              />
+            </View>
 
-              {teachWord.hasNaturalSound ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={teachWord.type === 'animal' ? 'Tierlaut' : 'Ton'}
-                  onPress={() => void playWordNaturalSound(teachWord)}
-                  style={({ pressed }) => [
-                    styles.soundBtn,
-                    { backgroundColor: Colors.orange },
-                    pressed && styles.pressed,
+            {!boxOpened ? (
+              <MysteryBox
+                taps={boxTaps}
+                maxTaps={2}
+                color={Colors.purple}
+                onTap={handleBoxTap}
+              />
+            ) : (
+              <>
+                <Animated.View
+                  style={[
+                    styles.teachCard,
+                    {
+                      width: Math.min(layout.effectiveContentWidth, 420),
+                      transform: [{ scale: cardAnim }],
+                    },
                   ]}
                 >
-                  <Ionicons name="musical-notes" size={22} color={Colors.textOnColor} />
-                  <Text style={styles.soundBtnText}>
-                    {teachWord.type === 'animal' ? 'Tierlaut' : 'Ton'}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${formatGermanDisplay(teachWord.german.fullName)} anhören`}
+                    onPress={() => speakTeachWord(teachWord)}
+                    style={styles.teachPhotoFrame}
+                  >
+                    <Image
+                      source={getWordMedia(teachWord.id).image ?? getWordMedia(teachWord.id).thumbnail}
+                      style={{ width: teachPhotoSize, height: teachPhotoSize, borderRadius: Radii.lg }}
+                      contentFit="cover"
+                      transition={160}
+                    />
+                  </Pressable>
+
+                  <View style={styles.wordTitleRow}>
+                    {teachWord.german.article ? (
+                      <View
+                        style={[
+                          styles.articlePill,
+                          { backgroundColor: getArticleColor(teachWord.german.article) },
+                        ]}
+                      >
+                        <Text style={styles.articleText}>{teachWord.german.article}</Text>
+                      </View>
+                    ) : null}
+                    <Text style={styles.wordText}>
+                      {teachWord.german.singular || formatGermanDisplay(teachWord.german.fullName)}
+                    </Text>
+                  </View>
+
+                  {settings.showTurkishSubtitle ? (
+                    <Text style={styles.turkishHint}>{teachWord.turkish.name}</Text>
+                  ) : null}
+
+                  <View style={styles.soundButtonsRow}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Wort hören"
+                      onPress={() =>
+                        void playWordPronunciation(teachWord, {
+                          includeNaturalSound: false,
+                          tag: `adventure-btn:${teachWord.id}`,
+                        })
+                      }
+                      style={({ pressed }) => [
+                        styles.soundBtn,
+                        { backgroundColor: Colors.blue },
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Ionicons name="volume-high" size={22} color={Colors.textOnColor} />
+                      <Text style={styles.soundBtnText}>Wort hören</Text>
+                    </Pressable>
+
+                    {teachWord.hasNaturalSound ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={teachWord.type === 'animal' ? 'Tierlaut' : 'Ton'}
+                        onPress={() => void playWordNaturalSound(teachWord)}
+                        style={({ pressed }) => [
+                          styles.soundBtn,
+                          { backgroundColor: Colors.orange },
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Ionicons name="musical-notes" size={22} color={Colors.textOnColor} />
+                        <Text style={styles.soundBtnText}>
+                          {teachWord.type === 'animal' ? 'Tierlaut' : 'Ton'}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </Animated.View>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    teachIndex + 1 < session.teachWords.length ? 'Nächste Überraschung' : 'Jetzt spielen'
+                  }
+                  onPress={handleNextTeach}
+                  style={({ pressed }) => [styles.nextBigBtn, pressed && styles.pressed]}
+                >
+                  <Text style={styles.nextBigBtnText}>
+                    {teachIndex + 1 < session.teachWords.length
+                      ? 'Nächste Überraschung'
+                      : 'Jetzt spielen!'}
                   </Text>
+                  <Ionicons
+                    name={teachIndex + 1 < session.teachWords.length ? 'arrow-forward' : 'star'}
+                    size={24}
+                    color={Colors.textOnColor}
+                  />
                 </Pressable>
-              ) : null}
+              </>
+            )}
+          </ScrollView>
+        ) : null}
+
+        {phase === 'quiz' && currentQuestion ? (
+          <View style={[styles.quizShell, { maxWidth: layout.narrowMaxWidth }]}>
+            <CelebrationBurst trigger={burstTrigger} />
+
+            <View style={styles.quizTopBar}>
+              <GameProgressStars
+                total={totalQuestions}
+                filled={stars}
+                accentColor={Colors.purple}
+              />
             </View>
-          </Animated.View>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              teachIndex + 1 < session.teachWords.length ? 'Nächstes Wort' : 'Jetzt spielen'
-            }
-            onPress={handleNextTeach}
-            style={({ pressed }) => [styles.nextBigBtn, pressed && styles.pressed]}
-          >
-            <Text style={styles.nextBigBtnText}>
-              {teachIndex + 1 < session.teachWords.length ? 'Nächstes Wort' : 'Jetzt spielen!'}
-            </Text>
-            <Ionicons
-              name={teachIndex + 1 < session.teachWords.length ? 'arrow-forward' : 'star'}
-              size={24}
-              color={Colors.textOnColor}
-            />
-          </Pressable>
-        </ScrollView>
-      ) : null}
+            <View style={[styles.mascotBoxRow, { paddingHorizontal: layout.horizontalPadding }]}>
+              <WortiMascot
+                mood={quizMood}
+                size="sm"
+                speech={
+                  solved
+                    ? `Juhu! ${formatGermanDisplay(currentQuestion.target.german.fullName)}!`
+                    : `Hilf mir! Wo ist ${currentQuestion.target.german.fullName}?`
+                }
+                onPress={() => speakQuizPrompt(currentQuestion.target)}
+              />
+            </View>
 
-      {phase === 'quiz' && currentQuestion ? (
-        <View style={[styles.quizShell, { maxWidth: layout.narrowMaxWidth }]}>
-          <CelebrationBurst trigger={burstTrigger} />
+            <View style={[styles.orbContainer, { paddingHorizontal: layout.horizontalPadding }]}>
+              <PulsingSoundOrb
+                label={`Wo ist ${currentQuestion.target.german.fullName}?`}
+                color={Colors.purple}
+                isPlaying={currentlyPlayingTag?.startsWith('adventure-quiz') ?? false}
+                onPress={() => speakQuizPrompt(currentQuestion.target)}
+              />
+            </View>
 
-          <View style={styles.quizTopBar}>
-            <GameProgressStars
-              total={totalQuestions}
-              filled={stars}
-              accentColor={Colors.purple}
-            />
+            <View
+              style={[
+                styles.grid,
+                {
+                  maxWidth: boardMaxWidth,
+                  gap: layout.gridGap,
+                  paddingHorizontal: layout.horizontalPadding,
+                },
+              ]}
+            >
+              {currentQuestion.choices.map((choice) => {
+                const media = getWordMedia(choice.id);
+                const img = media.image ?? media.thumbnail;
+                const isWrong = wrongIds.includes(choice.id);
+                const isWinner = solved && choice.id === currentQuestion.target.id;
+                const showHint =
+                  !solved &&
+                  choice.id === currentQuestion.target.id &&
+                  (wrongIds.length >= 2 || wrongIds.length >= currentQuestion.choices.length - 1);
+
+                const cardState = isWinner
+                  ? 'winner'
+                  : isWrong
+                    ? 'wrong'
+                    : showHint
+                      ? 'hint'
+                      : 'idle';
+
+                return (
+                  <AnimatedGameCard
+                    key={choice.id}
+                    imageSource={img}
+                    size={layout.gameCardSize}
+                    label={formatGermanDisplay(choice.german.fullName)}
+                    article={choice.german.article}
+                    state={cardState}
+                    accentColor={Colors.purple}
+                    disabled={solved}
+                    accessibilityLabel={formatGermanDisplay(choice.german.fullName)}
+                    onPress={() => handleQuizChoice(choice)}
+                  />
+                );
+              })}
+            </View>
           </View>
+        ) : null}
 
-          <View style={[styles.orbContainer, { paddingHorizontal: layout.horizontalPadding }]}>
-            <PulsingSoundOrb
-              label={`Wo ist ${currentQuestion.target.german.fullName}?`}
-              sublabel="Tippe zum Anhören"
-              color={Colors.purple}
-              isPlaying={currentlyPlayingTag?.startsWith('adventure-quiz') ?? false}
-              onPress={() => speakQuizPrompt(currentQuestion.target)}
-            />
-          </View>
-
-          <View
-            style={[
-              styles.grid,
-              {
-                maxWidth: boardMaxWidth,
-                gap: layout.gridGap,
-                paddingHorizontal: layout.horizontalPadding,
-              },
-            ]}
-          >
-            {currentQuestion.choices.map((choice) => {
-              const media = getWordMedia(choice.id);
-              const img = media.image ?? media.thumbnail;
-              const isWrong = wrongIds.includes(choice.id);
-              const isWinner = solved && choice.id === currentQuestion.target.id;
-              const showHint =
-                !solved &&
-                choice.id === currentQuestion.target.id &&
-                (wrongIds.length >= 2 || wrongIds.length >= currentQuestion.choices.length - 1);
-
-              const cardState = isWinner
-                ? 'winner'
-                : isWrong
-                  ? 'wrong'
-                  : showHint
-                    ? 'hint'
-                    : 'idle';
-
-              return (
-                <AnimatedGameCard
-                  key={choice.id}
-                  imageSource={img}
-                  size={layout.gameCardSize}
-                  label={formatGermanDisplay(choice.german.fullName)}
-                  article={choice.german.article}
-                  state={cardState}
-                  accentColor={Colors.purple}
-                  disabled={solved}
-                  accessibilityLabel={formatGermanDisplay(choice.german.fullName)}
-                  onPress={() => handleQuizChoice(choice)}
-                />
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
-
-      <SessionRewardModal
-        visible={phase === 'celebrate'}
-        title="Abenteuer geschafft!"
-        subtitle="Tippe auf ein Wort, um es nochmal zu hören:"
-        accentColor={Colors.purple}
-        starsEarned={stars}
-        practicedWords={session.teachWords}
-        onPlayWord={(word) =>
-          void playWordPronunciation(word, {
-            includeNaturalSound: word.hasNaturalSound,
-            tag: `adventure-reward:${word.id}`,
-          })
-        }
-        onPlayAgain={startFreshSession}
-        onBackToHub={() => router.back()}
-      />
-    </SafeAreaView>
+        <SessionRewardModal
+          visible={phase === 'celebrate'}
+          title="Zauber-Profi!"
+          subtitle="Tippe auf ein Wort, um es nochmal zu hören:"
+          accentColor={Colors.purple}
+          starsEarned={stars}
+          practicedWords={session.teachWords}
+          onPlayWord={(word) =>
+            void playWordPronunciation(word, {
+              includeNaturalSound: word.hasNaturalSound,
+              tag: `adventure-reward:${word.id}`,
+            })
+          }
+          onPlayAgain={startFreshSession}
+          onBackToHub={() => router.back()}
+        />
+      </SafeAreaView>
+    </PlaygroundBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   phaseBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#F3EEFA',
+    backgroundColor: Colors.surface,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: Radii.pill,
@@ -558,11 +647,9 @@ const styles = StyleSheet.create({
   stepNumActive: {
     color: Colors.textOnColor,
   },
-  teachPrompt: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.textSecondary,
-    marginBottom: Spacing.sm,
+  mascotBoxRow: {
+    paddingVertical: 4,
+    alignItems: 'center',
   },
   teachCard: {
     backgroundColor: Colors.surface,
@@ -570,7 +657,8 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     alignItems: 'center',
     borderWidth: 3,
-    borderColor: Colors.border,
+    borderColor: '#FFFFFF',
+    marginTop: Spacing.xs,
     ...Shadows.floating,
   },
   teachPhotoFrame: {
@@ -634,17 +722,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    marginTop: Spacing.lg,
+    marginTop: Spacing.md,
     backgroundColor: Colors.green,
-    paddingVertical: 16,
-    paddingHorizontal: 32,
+    paddingVertical: 15,
+    paddingHorizontal: 28,
     borderRadius: Radii.pill,
     borderWidth: 3,
     borderColor: Colors.surface,
     ...Shadows.floating,
   },
   nextBigBtnText: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '900',
     color: Colors.textOnColor,
   },
@@ -657,7 +745,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
   },
   orbContainer: {
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.xs,
     alignItems: 'center',
   },
   grid: {

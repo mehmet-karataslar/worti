@@ -1,4 +1,5 @@
 import {
+  generateBalloonPopRound,
   generateGuessSoundRound,
   generateListenAndFindRound,
   generateMatchPhotosRound,
@@ -109,5 +110,18 @@ describe('gameEngine', () => {
     for (const q of session!.questions) {
       expect(q.choices).toHaveLength(2);
     }
+  });
+
+  test('generateBalloonPopRound creates unique photo balloons with colors and lanes', () => {
+    const round = generateBalloonPopRound(pool, 4, ['cow'], () => 0.3);
+    expect(round).not.toBeNull();
+    expect(round!.balloons).toHaveLength(4);
+    expect(round!.balloons.some((b) => b.word.id === round!.target.id)).toBe(true);
+    const wordIds = new Set(round!.balloons.map((b) => b.word.id));
+    const colors = new Set(round!.balloons.map((b) => b.color));
+    const lanes = round!.balloons.map((b) => b.lane);
+    expect(wordIds.size).toBe(4);
+    expect(colors.size).toBe(4);
+    expect(lanes).toEqual([0, 1, 2, 3]);
   });
 });
