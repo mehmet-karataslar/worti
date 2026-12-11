@@ -1,16 +1,16 @@
 import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.1';
 export const GITHUB_OWNER = 'mehmet-karataslar';
 export const GITHUB_REPO = 'worti';
 export const GITHUB_RELEASES_LATEST_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 export const GITHUB_VERSION_JSON_URL = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/version.json`;
 
 export const CURRENT_RELEASE_NOTES: string[] = [
-  '30 özel kapaklı öğrenme modülü, 709 Almanca kelime ve 160 doğal ses',
-  '3–5 yaş için renkli, animasyonlu Wort-Abenteuer ve yenilenmiş oyun alanı',
-  'Tam ekran kelime görünümünde 3B eğimli, sağa-sola kaydırmalı kart destesi',
-  'Ayarlar sayfasında GitHub üzerinden otomatik sürüm kontrolü ve APK güncelleme',
+  'Worti Spielwelt: Canlı baykuş maskotu Worti ve hareketli masal sahnesi',
+  'Yeni Ballon-Pop! oyunu ve tüm oyunlarda kırpmasız tam fotoğraf çerçevesi',
+  'Zauber-Kiste sürpriz kutusu, Geräusche-Konzert ekolayzır sahnesi ve 3D dönen Foto-Memory',
+  'Tam ekran 3B kaydırmalı kart destesi ve GitHub otomatik APK güncelleme',
 ];
 
 export type UpdateStatus = 'up_to_date' | 'update_available';

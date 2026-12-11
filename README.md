@@ -7,7 +7,7 @@
 **3–5 yaş çocuklar için %100 çevrimdışı, reklamsız, gerçek fotoğraflı ve çift sesli Almanca görsel ansiklopedi & oyun dünyası**
 
 <p>
-  <img src="https://img.shields.io/badge/Sürüm-v1.0.0-A68BD0?style=for-the-badge" alt="Sürüm v1.0.0" />
+  <img src="https://img.shields.io/badge/Sürüm-v1.0.1-A68BD0?style=for-the-badge" alt="Sürüm v1.0.1" />
   <img src="https://img.shields.io/badge/Expo-SDK_58-5197D5?style=for-the-badge&logo=expo&logoColor=white" alt="Expo SDK 58" />
   <img src="https://img.shields.io/badge/React_Native-0.88-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React Native 0.88" />
   <img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -226,10 +226,9 @@ Telefonlardaki **Ayarlar → Uygulama Güncelleme** butonunun yeni sürümü gö
 1. `app.json` → `"version": "1.0.1"` olarak güncelleyin.
 2. `src/core/updater/githubUpdater.ts` → `APP_VERSION` ve `CURRENT_RELEASE_NOTES` alanlarını güncelleyin.
 3. `version.json` dosyasını yeni sürüm numarası ve sürüm notlarıyla güncelleyin.
-4. Yeni Release APK'yı derleyip `worti-release.apk` olarak dışa aktarın ve commit'i `main` dalına push edin.
-5. GitHub'da **`v1.0.1`** etiketiyle yeni bir **Release** oluşturup `worti-release.apk` dosyasını ekleyin.
+4. Değişiklikleri `main` dalına push edip yeni etiket (`git tag v1.0.2 && git push origin v1.0.2`) gönderin.
 
-Uygulama içindeki **Güncelle** butonuna basıldığında yeni sürüm notları otomatik listelenir, onay sonrası APK arka planda indirilir ve Android paket kurucu otomatik açılır.
+Etiket push edildiğinde [GitHub Actions APK Release Workflow](.github/workflows/release-apk.yml) otomatik çalışarak `worti-release.apk` dosyasını derler ve GitHub Releases'a yükler. Uygulama içindeki **Güncelle** butonuna basıldığında yeni sürüm notları otomatik listelenir, onay sonrası APK arka planda indirilir ve Android paket kurucu otomatik açılır.
 
 ---
 
