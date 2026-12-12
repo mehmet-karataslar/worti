@@ -55,7 +55,19 @@ jobs:
         run: |
           set -o pipefail
           cd android
-          ./gradlew assembleRelease --no-daemon 2>&1 | tee ../gradle-build.log
+          # Plugin and dependency downloads (e.g. the Gradle plugin portal) are
+          # sometimes unreachable from CI runners. Retry those failures; a real
+          # compile error fails right away.
+          for attempt in 1 2 3 4; do
+            if ./gradlew assembleRelease --no-daemon 2>&1 | tee ../gradle-build.log; then
+              exit 0
+            fi
+            if [ "$attempt" = 4 ] || ! grep -qE "was not found in any of the following sources|Could not resolve|Could not GET|Could not download|Read timed out|Connection reset" ../gradle-build.log; then
+              exit 1
+            fi
+            echo "::warning title=Gradle attempt $attempt failed::A download could not be resolved, retrying in 45 seconds."
+            sleep 45
+          done
 
       # Job logs need a GitHub sign-in, annotations do not: surface the reason
       # of a failed build where it can be read from the run page and the API.
