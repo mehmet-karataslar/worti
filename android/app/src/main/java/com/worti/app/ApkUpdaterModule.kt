@@ -25,7 +25,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
 
 class ApkUpdaterModule(reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext) {
@@ -47,7 +46,6 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
   private var scheduler: ScheduledExecutorService? = null
   private var pollFuture: ScheduledFuture<*>? = null
   private var receiverRegistered = false
-  private val lastHandledCompleteId = AtomicLong(-1L)
 
   private val downloadReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
@@ -55,7 +53,7 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
       val completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
       val activeId = prefs.getLong(KEY_ACTIVE_DOWNLOAD_ID, -1L)
       if (completedId != -1L && completedId == activeId) {
-        inspectActiveDownload(triggerAutoInstallOnSuccess = true)
+        inspectActiveDownload()
       }
     }
   }
@@ -122,7 +120,8 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
     downloadedBytes: Long = 0L,
     totalBytes: Long = 0L,
     version: String = "",
-    error: String? = null
+    error: String? = null,
+    detail: String? = null
   ): WritableMap = Arguments.createMap().apply {
     putString("state", state)
     putInt("percent", percent)
@@ -132,7 +131,14 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
     if (error != null) {
       putString("error", error)
     }
+    if (detail != null) {
+      putString("detail", detail)
+    }
   }
+
+  /** The poller runs twice a second; only tell JS when something actually changed. */
+  @Volatile
+  private var lastEmittedKey: String = ""
 
   private fun emitEvent(
     state: String,
@@ -140,10 +146,14 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
     downloadedBytes: Long = 0L,
     totalBytes: Long = 0L,
     version: String = "",
-    error: String? = null
+    error: String? = null,
+    detail: String? = null
   ) {
     if (!reactApplicationContext.hasActiveReactInstance()) return
-    val map = buildStatusMap(state, percent, downloadedBytes, totalBytes, version, error)
+    val key = "$state|$percent|$downloadedBytes|$totalBytes|$version|$error|$detail"
+    if (key == lastEmittedKey) return
+    lastEmittedKey = key
+    val map = buildStatusMap(state, percent, downloadedBytes, totalBytes, version, error, detail)
     reactApplicationContext
       .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
       .emit(EVENT_NAME, map)
@@ -166,6 +176,38 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
     } catch (_: Exception) {
       false
     }
+  }
+
+  /** True when the archive is a readable APK of this very app (not some other package). */
+  private fun isOwnPackageApk(file: File): Boolean {
+    return try {
+      val info = reactApplicationContext.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+      info != null && info.packageName == reactApplicationContext.packageName
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  private fun versionParts(version: String): List<Int> =
+    version.trim().removePrefix("v").removePrefix("V").substringBefore('-')
+      .split('.').map { it.toIntOrNull() ?: 0 }
+
+  /** Negative when a < b, zero when equal, positive when a > b. */
+  private fun compareVersions(a: String, b: String): Int {
+    val pa = versionParts(a)
+    val pb = versionParts(b)
+    for (i in 0 until 3) {
+      val diff = (pa.getOrElse(i) { 0 }) - (pb.getOrElse(i) { 0 })
+      if (diff != 0) return diff
+    }
+    return 0
+  }
+
+  private fun pausedDetail(reason: Int): String = when (reason) {
+    DownloadManager.PAUSED_WAITING_FOR_NETWORK -> "waiting_network"
+    DownloadManager.PAUSED_QUEUED_FOR_WIFI -> "waiting_wifi"
+    DownloadManager.PAUSED_WAITING_TO_RETRY -> "retrying"
+    else -> "paused"
   }
 
   private fun validateApkFileOrThrow(file: File) {
@@ -230,7 +272,7 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
       pollFuture = scheduler?.scheduleAtFixedRate(
         {
           try {
-            inspectActiveDownload(triggerAutoInstallOnSuccess = true)
+            inspectActiveDownload()
           } catch (_: Exception) {
             // Keep poller resilient
           }
@@ -255,7 +297,8 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
     val downloadedBytes: Long = 0L,
     val totalBytes: Long = 0L,
     val version: String = "",
-    val error: String? = null
+    val error: String? = null,
+    val detail: String? = null
   )
 
   private fun queryDownloadRow(downloadId: Long): Cursor? {
@@ -263,7 +306,13 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
     return getDownloadManager().query(query)
   }
 
-  private fun inspectActiveDownload(triggerAutoInstallOnSuccess: Boolean): Snapshot {
+  /**
+   * Single source of truth for the download state. A finished download is never
+   * installed automatically: it waits as "ready_to_install" until a parent taps
+   * the update button, however long that takes and across app restarts.
+   */
+  @Synchronized
+  private fun inspectActiveDownload(): Snapshot {
     val activeId = prefs.getLong(KEY_ACTIVE_DOWNLOAD_ID, -1L)
     val activeVersion = prefs.getString(KEY_ACTIVE_VERSION, "") ?: ""
 
@@ -271,7 +320,8 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
       stopPolling()
       val readyVersion = prefs.getString(KEY_READY_VERSION, "") ?: ""
       val apkFile = targetApkFile()
-      if (readyVersion.isNotEmpty() && readyVersion == BuildConfig.VERSION_NAME) {
+      if (readyVersion.isNotEmpty() && compareVersions(readyVersion, BuildConfig.VERSION_NAME) <= 0) {
+        // That update is already installed; the package is no longer needed.
         prefs.edit().remove(KEY_READY_VERSION).apply()
         if (apkFile.exists()) apkFile.delete()
         return Snapshot("idle")
@@ -313,42 +363,29 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
         DownloadManager.STATUS_PENDING,
         DownloadManager.STATUS_RUNNING,
         DownloadManager.STATUS_PAUSED -> {
-          emitEvent("downloading", percent, downloaded, if (total > 0L) total else 0L, activeVersion)
-          return Snapshot("downloading", percent, downloaded, if (total > 0L) total else 0L, activeVersion)
+          val detail = when (status) {
+            DownloadManager.STATUS_PAUSED -> pausedDetail(reason)
+            DownloadManager.STATUS_PENDING -> "starting"
+            else -> null
+          }
+          val knownTotal = if (total > 0L) total else 0L
+          emitEvent("downloading", percent, downloaded, knownTotal, activeVersion, null, detail)
+          return Snapshot("downloading", percent, downloaded, knownTotal, activeVersion, null, detail)
         }
 
         DownloadManager.STATUS_SUCCESSFUL -> {
           stopPolling()
-          if (lastHandledCompleteId.getAndSet(activeId) == activeId) {
-            val file = targetApkFile()
-            return Snapshot("ready_to_install", 100, file.length(), file.length(), activeVersion)
-          }
-
           clearActiveDownloadPrefs()
           val file = targetApkFile()
-          if (!isValidApkFile(file)) {
+          if (!isValidApkFile(file) || !isOwnPackageApk(file)) {
             if (file.exists()) file.delete()
-            val err = "İndirilen APK dosyası geçersiz veya bozuk."
+            val err = "İndirilen APK dosyası geçersiz veya bozuk. Lütfen yeniden indirin."
             emitEvent("error", 0, 0L, 0L, activeVersion, err)
             return Snapshot("error", version = activeVersion, error = err)
           }
 
           prefs.edit().putString(KEY_READY_VERSION, activeVersion).apply()
           val size = file.length()
-
-          if (triggerAutoInstallOnSuccess && reactApplicationContext.currentActivity != null) {
-            return try {
-              val outcome = launchInstallerInternal(file)
-              val nextState = if (outcome == "permission_requested") "permission_needed" else "installer_opened"
-              emitEvent(nextState, 100, size, size, activeVersion)
-              Snapshot(nextState, 100, size, size, activeVersion)
-            } catch (e: Exception) {
-              val err = e.message ?: "Kurulum başlatılamadı."
-              emitEvent("error", 100, size, size, activeVersion, err)
-              Snapshot("error", 100, size, size, activeVersion, err)
-            }
-          }
-
           emitEvent("ready_to_install", 100, size, size, activeVersion)
           return Snapshot("ready_to_install", 100, size, size, activeVersion)
         }
@@ -371,25 +408,36 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
     try {
       val existingId = prefs.getLong(KEY_ACTIVE_DOWNLOAD_ID, -1L)
       if (existingId != -1L) {
-        val snap = inspectActiveDownload(triggerAutoInstallOnSuccess = false)
+        val snap = inspectActiveDownload()
         if (snap.state == "downloading") {
           startPolling()
           promise.resolve("downloading")
           return
         }
+        if (snap.state == "ready_to_install" && (version.isBlank() || snap.version == version)) {
+          promise.resolve("ready_to_install")
+          return
+        }
       }
 
       val targetFile = targetApkFile()
+      val readyVersion = prefs.getString(KEY_READY_VERSION, "") ?: ""
+      if (version.isNotBlank() && readyVersion == version && isValidApkFile(targetFile)) {
+        // Already downloaded earlier: nothing to fetch again.
+        val size = targetFile.length()
+        emitEvent("ready_to_install", 100, size, size, version)
+        promise.resolve("ready_to_install")
+        return
+      }
       if (targetFile.exists()) {
         targetFile.delete()
       }
       prefs.edit().remove(KEY_READY_VERSION).apply()
-      lastHandledCompleteId.set(-1L)
 
       val titleVersion = if (version.isNotBlank()) " (v$version)" else ""
       val request = DownloadManager.Request(Uri.parse(apkUrl)).apply {
         setTitle("Worti Güncellemesi$titleVersion")
-        setDescription("Arka planda indiriliyor...")
+        setDescription("Arka planda indiriliyor. Bitince Worti ayarlarından kurabilirsiniz.")
         setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
         setMimeType("application/vnd.android.package-archive")
         addRequestHeader("User-Agent", "Worti-Android-Updater/1.0")
@@ -425,7 +473,7 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
   @ReactMethod
   fun getDownloadStatus(promise: Promise) {
     try {
-      val snap = inspectActiveDownload(triggerAutoInstallOnSuccess = false)
+      val snap = inspectActiveDownload()
       promise.resolve(
         buildStatusMap(
           snap.state,
@@ -433,7 +481,8 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
           snap.downloadedBytes,
           snap.totalBytes,
           snap.version,
-          snap.error
+          snap.error,
+          snap.detail
         )
       )
     } catch (e: Exception) {
@@ -450,6 +499,9 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
       }
       stopPolling()
       clearActiveDownloadPrefs()
+      prefs.edit().remove(KEY_READY_VERSION).apply()
+      val leftover = targetApkFile()
+      if (leftover.exists()) leftover.delete()
       emitEvent("idle")
       promise.resolve(true)
     } catch (e: Exception) {

@@ -95,6 +95,21 @@ export function createEmptyGameStats(): GameStatsSummary {
   return { totalRounds: 0, correctRounds: 0, byGame };
 }
 
+/** One answered game round, as stored. */
+export interface GameResultRecord {
+  gameType: GameType;
+  targetWordId: string;
+  categoryId: string | null;
+  correct: boolean;
+  playedAt: number;
+}
+
+/** Time the app was open on one calendar day (local time, `YYYY-MM-DD`). */
+export interface DailyUsage {
+  day: string;
+  activeMs: number;
+}
+
 /** A saved painting, stored as replayable vector data (no bitmap, no file access). */
 export interface StoredArtwork {
   id: string;
@@ -115,6 +130,8 @@ export interface AppSettings {
   speechEngine: SpeechEngine;
   childName: string;
   lastActiveAt?: number;
+  /** Letters and numbers the child has traced completely, e.g. "A", "Ö", "12". */
+  tracedGlyphs?: string[];
 }
 
 export interface ListenAndFindRound {

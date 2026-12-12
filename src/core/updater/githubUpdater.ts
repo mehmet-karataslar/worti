@@ -1,16 +1,16 @@
 import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 
-export const APP_VERSION = '1.0.4';
+export const APP_VERSION = '1.0.5';
 export const GITHUB_OWNER = 'mehmet-karataslar';
 export const GITHUB_REPO = 'worti';
 export const GITHUB_RELEASES_LATEST_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 export const GITHUB_VERSION_JSON_URL = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/version.json`;
 
 export const CURRENT_RELEASE_NOTES: string[] = [
-  'Yeni Macera Haritası: Alfabe Ormanı, Sayılar Adası, Hayvanlar Dünyası ve diğer dünyalar; her dünyada küçük hikâyeler ve görevler',
-  'Yeni Mal-Atelier (Boyama Atölyesi): 15 hikâye sayfası dahil 44 boyama şablonu, serbest çizim, fırça, silgi, geri alma ve yerel galeri',
-  'Hivda\'ya adıyla seslenen Almanca sesli rehber: renk adları, övgüler ve boyama sonunda sesli Ja / Nein seçimi',
-  '3 yeni oyun: Farben-Blumen (sürükle-bırak renk eşleştirme), Schatten-Rätsel (gölge bulmaca) ve Foto-Puzzle',
+  'Güncelleme artık arka planda iniyor: ekrandan ya da uygulamadan çıksanız da devam eder; İndir, ilerleme çubuğu ve Güncelle düğmesi tek kartta',
+  'Yeni Veli Alanı: günlük ve haftalık oynama süresi, en sevilen oyun ve dünya, hangi aşamada olduğu, beceriler ve birlikte tekrar edilecek kelimeler',
+  'Harf ve sayı yazma düzeltildi: harfin tamamı çizilmeden tamamlanmış sayılmaz; yol gibi dolan harf, başlangıç yıldızı ve nasıl yazıldığını gösteren el',
+  'Okuma bilmeyen çocuklar için: Worti yazmadan önce Almanca anlatır, yazılan harf ve sayılar yıldız kazanır, düğmeler büyüdü',
 ];
 
 export type UpdateStatus = 'up_to_date' | 'update_available';
@@ -42,6 +42,14 @@ export type NativeUpdateState =
   | 'installer_opened'
   | 'error';
 
+/** Why a running download is not making progress right now. */
+export type DownloadWaitReason =
+  | 'starting'
+  | 'waiting_network'
+  | 'waiting_wifi'
+  | 'retrying'
+  | 'paused';
+
 export interface NativeUpdateEvent {
   state: NativeUpdateState;
   percent: number;
@@ -49,6 +57,7 @@ export interface NativeUpdateEvent {
   totalBytes: number;
   version: string;
   error?: string;
+  detail?: DownloadWaitReason;
 }
 
 interface GitHubAsset {
@@ -85,6 +94,14 @@ function getNativeUpdater(): NativeApkUpdaterInterface | null {
   return mod ?? null;
 }
 
+const WAIT_REASONS: DownloadWaitReason[] = [
+  'starting',
+  'waiting_network',
+  'waiting_wifi',
+  'retrying',
+  'paused',
+];
+
 function normalizeNativeEvent(payload?: Partial<NativeUpdateEvent>): NativeUpdateEvent {
   const rawState = payload?.state;
   const validStates: NativeUpdateState[] = [
@@ -104,6 +121,9 @@ function normalizeNativeEvent(payload?: Partial<NativeUpdateEvent>): NativeUpdat
     totalBytes: Number(payload?.totalBytes ?? 0),
     version: typeof payload?.version === 'string' ? payload.version : '',
     error: typeof payload?.error === 'string' ? payload.error : undefined,
+    detail: WAIT_REASONS.includes(payload?.detail as DownloadWaitReason)
+      ? (payload?.detail as DownloadWaitReason)
+      : undefined,
   };
 }
 
@@ -203,7 +223,7 @@ export async function checkForUpdate(
 export async function startBackgroundUpdateDownload(
   apkUrl: string,
   version: string = '',
-): Promise<'downloading' | 'opened_browser'> {
+): Promise<'downloading' | 'ready_to_install' | 'opened_browser'> {
   if (Platform.OS === 'web') {
     if (typeof window !== 'undefined') {
       window.open(apkUrl, '_blank', 'noopener,noreferrer');
@@ -216,8 +236,10 @@ export async function startBackgroundUpdateDownload(
     throw new Error('Bu cihazda yerel APK güncelleyici modülü bulunamadı.');
   }
   if (nativeUpdater.startBackgroundDownload) {
-    await nativeUpdater.startBackgroundDownload(apkUrl, version);
-    return 'downloading';
+    // The system download service owns the transfer, so it keeps running when
+    // the screen changes or the app goes to the background.
+    const outcome = await nativeUpdater.startBackgroundDownload(apkUrl, version);
+    return outcome === 'ready_to_install' ? 'ready_to_install' : 'downloading';
   }
   await nativeUpdater.downloadAndInstall(apkUrl);
   return 'downloading';

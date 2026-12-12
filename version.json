@@ -1,12 +1,12 @@
 {
-  "version": "1.0.4",
-  "versionCode": 5,
+  "version": "1.0.5",
+  "versionCode": 6,
   "apkUrl": "https://github.com/mehmet-karataslar/worti/releases/latest/download/worti-release.apk",
   "releaseDate": "2026-12-12",
   "notes": [
-    "Yeni Macera Haritası: Alfabe Ormanı, Sayılar Adası, Hayvanlar Dünyası ve diğer dünyalar; her dünyada küçük hikâyeler ve görevler",
-    "Yeni Mal-Atelier (Boyama Atölyesi): 15 hikâye sayfası dahil 44 boyama şablonu, serbest çizim, fırça, silgi, geri alma ve yerel galeri",
-    "Hivda'ya adıyla seslenen Almanca sesli rehber: renk adları, övgüler ve boyama sonunda sesli Ja / Nein seçimi",
-    "3 yeni oyun: Farben-Blumen (sürükle-bırak renk eşleştirme), Schatten-Rätsel (gölge bulmaca) ve Foto-Puzzle"
+    "Güncelleme artık arka planda iniyor: ekrandan ya da uygulamadan çıksanız da devam eder; İndir, ilerleme çubuğu ve Güncelle düğmesi tek kartta",
+    "Yeni Veli Alanı: günlük ve haftalık oynama süresi, en sevilen oyun ve dünya, hangi aşamada olduğu, beceriler ve birlikte tekrar edilecek kelimeler",
+    "Harf ve sayı yazma düzeltildi: harfin tamamı çizilmeden tamamlanmış sayılmaz; yol gibi dolan harf, başlangıç yıldızı ve nasıl yazıldığını gösteren el",
+    "Okuma bilmeyen çocuklar için: Worti yazmadan önce Almanca anlatır, yazılan harf ve sayılar yıldız kazanır, düğmeler büyüdü"
   ]
 }

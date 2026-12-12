@@ -62,6 +62,8 @@ interface AppState {
     correct: boolean,
   ) => Promise<void>;
   updateSettings: (partial: Partial<AppSettings>) => Promise<void>;
+  /** Remembers that a letter or number was traced completely (shown as a star). */
+  markGlyphTraced: (glyph: string) => Promise<void>;
   resetProgress: () => Promise<void>;
 }
 
@@ -269,6 +271,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     await database.saveSettings(next);
   },
 
+  markGlyphTraced: async (glyph) => {
+    const traced = get().settings.tracedGlyphs ?? [];
+    if (traced.includes(glyph)) return;
+    await get().updateSettings({ tracedGlyphs: [...traced, glyph] });
+  },
+
   resetProgress: async () => {
     await database.resetAllProgress();
     set({
@@ -276,5 +284,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       progressMap: {},
       gameStats: EMPTY_GAME_STATS,
     });
+    await get().updateSettings({ tracedGlyphs: [] });
   },
 }));

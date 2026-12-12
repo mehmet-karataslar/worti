@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { UpdateStatusBanner } from '../src/components';
+import { startUsageTracking } from '../src/features/insights/usageTracker';
 import { useAppStore } from '../src/stores/useAppStore';
 import { useUpdaterStore } from '../src/stores/useUpdaterStore';
 import { Colors } from '../src/theme';
@@ -16,6 +17,7 @@ export default function RootLayout() {
   useEffect(() => {
     void initialize();
     initUpdater();
+    startUsageTracking();
   }, [initialize, initUpdater]);
 
   return (

@@ -1,6 +1,8 @@
 import { createEmptyGameStats } from '../../types';
 import type {
   AppSettings,
+  DailyUsage,
+  GameResultRecord,
   GameStatsSummary,
   GameType,
   StoredArtwork,
@@ -14,13 +16,8 @@ const ARTWORKS_KEY = 'worti_artworks_v1';
 interface WebDbPayload {
   favorites: string[];
   progress: Record<string, WordProgress>;
-  gameResults: Array<{
-    gameType: GameType;
-    targetWordId: string;
-    categoryId: string | null;
-    correct: boolean;
-    playedAt: number;
-  }>;
+  gameResults: GameResultRecord[];
+  usage: Record<string, number>;
   settings: AppSettings;
 }
 
@@ -29,6 +26,7 @@ function emptyPayload(): WebDbPayload {
     favorites: [],
     progress: {},
     gameResults: [],
+    usage: {},
     settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -46,6 +44,7 @@ class WebWortiDatabase implements IWortiDatabase {
           favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
           progress: parsed.progress ?? {},
           gameResults: Array.isArray(parsed.gameResults) ? parsed.gameResults : [],
+          usage: parsed.usage && typeof parsed.usage === 'object' ? parsed.usage : {},
           settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
         };
       }
@@ -165,8 +164,29 @@ class WebWortiDatabase implements IWortiDatabase {
       favorites: [],
       progress: {},
       gameResults: [],
+      usage: {},
       settings: data.settings,
     });
+  }
+
+  async listGameResults(sinceMs: number = 0): Promise<GameResultRecord[]> {
+    return this.read()
+      .gameResults.filter((r) => r.playedAt >= sinceMs)
+      .sort((a, b) => a.playedAt - b.playedAt);
+  }
+
+  async addUsage(day: string, deltaMs: number): Promise<void> {
+    if (!(deltaMs > 0)) return;
+    const data = this.read();
+    data.usage[day] = (data.usage[day] ?? 0) + Math.round(deltaMs);
+    this.write(data);
+  }
+
+  async listUsage(sinceDay: string = ''): Promise<DailyUsage[]> {
+    return Object.entries(this.read().usage)
+      .filter(([day]) => day >= sinceDay)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([day, activeMs]) => ({ day, activeMs }));
   }
 
   private artworksFallback: StoredArtwork[] = [];

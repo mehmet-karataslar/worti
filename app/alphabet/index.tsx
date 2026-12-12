@@ -42,6 +42,8 @@ export default function AlphabetStudioScreen() {
   const playSteps = useAppStore((s) => s.playSteps);
   const playWordPronunciation = useAppStore((s) => s.playWordPronunciation);
   const stopAudio = useAppStore((s) => s.stopAudio);
+  const markGlyphTraced = useAppStore((s) => s.markGlyphTraced);
+  const tracedGlyphs = useAppStore((s) => s.settings.tracedGlyphs);
   const childName = normalizeChildName(settings.childName);
 
   const [activeIndex, setActiveIndex] = useState(0);
@@ -250,7 +252,7 @@ export default function AlphabetStudioScreen() {
               >
                 <Ionicons
                   name="images"
-                  size={16}
+                  size={24}
                   color={tab === 'discover' ? '#FFFFFF' : Colors.textPrimary}
                 />
                 <Text style={[styles.modeTabText, tab === 'discover' && styles.modeTabTextActive]}>
@@ -269,8 +271,8 @@ export default function AlphabetStudioScreen() {
                 ]}
               >
                 <Ionicons
-                  name="brush"
-                  size={16}
+                  name="pencil"
+                  size={24}
                   color={tab === 'trace' ? '#FFFFFF' : Colors.textPrimary}
                 />
                 <Text style={[styles.modeTabText, tab === 'trace' && styles.modeTabTextActive]}>
@@ -354,7 +356,20 @@ export default function AlphabetStudioScreen() {
               <TracingCanvas
                 character={activeEntry.letter}
                 accentColor={activeEntry.color}
+                onDemoStart={() => {
+                  // Children here cannot read yet: Worti says what happens and what to do.
+                  void playSteps(
+                    [
+                      {
+                        kind: 'speech',
+                        text: `Das ${activeEntry.speakName}! Schau mal, so schreibt man es. Und jetzt du, ${childName}!`,
+                      },
+                    ],
+                    `alpha-demo:${activeEntry.letter}`,
+                  );
+                }}
                 onComplete={() => {
+                  void markGlyphTraced(activeEntry.letter);
                   setMascotMood('celebrate');
                   void playSteps(
                     [
@@ -402,6 +417,11 @@ export default function AlphabetStudioScreen() {
                   >
                     {item.letter}
                   </Text>
+                  {tracedGlyphs?.includes(item.letter) ? (
+                    <View style={styles.tileStar}>
+                      <Ionicons name="star" size={12} color="#FFFFFF" />
+                    </View>
+                  ) : null}
                 </Pressable>
               );
             })}
@@ -518,8 +538,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
+    gap: 8,
+    minHeight: 52,
+    paddingVertical: 10,
     borderRadius: Radii.pill,
     backgroundColor: Colors.surfaceMuted,
     borderWidth: 1.5,
@@ -620,6 +641,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...Shadows.card,
+  },
+  tileStar: {
+    position: 'absolute',
+    top: -7,
+    right: -7,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.orange,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
   },
   letterTileActive: {
     transform: [{ scale: 1.08 }],

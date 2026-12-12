@@ -13,7 +13,6 @@ export function UpdateStatusBanner() {
   const phase = useUpdaterStore((s) => s.phase);
   const progress = useUpdaterStore((s) => s.downloadProgress);
   const version = useUpdaterStore((s) => s.downloadingVersion);
-  const installReadyApk = useUpdaterStore((s) => s.installReadyApk);
 
   // Do not clutter Settings screen where full update card is already shown
   if (pathname?.startsWith('/settings')) {
@@ -40,15 +39,13 @@ export function UpdateStatusBanner() {
   const label = isDownloading
     ? `Güncelleme${version ? ` v${version}` : ''} indiriliyor... %${progress.percent}`
     : isReady
-      ? `Yeni sürüm${version ? ` v${version}` : ''} hazır! Kurmak için dokun`
+      ? `Yeni sürüm${version ? ` v${version}` : ''} hazır • Veli alanından güncelleyin`
       : 'Kurulum izni gerekiyor • Dokun';
 
+  // Installing is a parent's decision: the strip only leads to the parents' area,
+  // where the update button lives. A tap on a child screen never opens the installer.
   const handlePress = () => {
-    if (isReady) {
-      void installReadyApk();
-    } else {
-      router.push('/settings');
-    }
+    router.push('/settings?tab=app' as never);
   };
 
   return (

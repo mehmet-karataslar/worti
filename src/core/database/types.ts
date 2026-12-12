@@ -1,5 +1,7 @@
 import type {
   AppSettings,
+  DailyUsage,
+  GameResultRecord,
   GameStatsSummary,
   GameType,
   StoredArtwork,
@@ -17,6 +19,12 @@ export interface IWortiDatabase {
   getSettings(): Promise<AppSettings>;
   saveSettings(settings: AppSettings): Promise<void>;
   resetAllProgress(): Promise<void>;
+  /** Every answered round since `sinceMs` (all of them when omitted), oldest first. */
+  listGameResults(sinceMs?: number): Promise<GameResultRecord[]>;
+  /** Adds open-app time to a calendar day (`YYYY-MM-DD`). */
+  addUsage(day: string, deltaMs: number): Promise<void>;
+  /** Open-app time per day, from `sinceDay` on (inclusive), oldest first. */
+  listUsage(sinceDay?: string): Promise<DailyUsage[]>;
   /** Saved paintings, newest first. Deliberately untouched by resetAllProgress. */
   listArtworks(): Promise<StoredArtwork[]>;
   saveArtwork(artwork: StoredArtwork): Promise<void>;

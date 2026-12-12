@@ -1,5 +1,6 @@
 import { checkForUpdate, compareSemver } from '../core/updater/githubUpdater';
-import { useUpdaterStore } from '../stores/useUpdaterStore';
+import { resolveUpdateAction, useUpdaterStore } from '../stores/useUpdaterStore';
+import type { UpdateCheckResult } from '../core/updater/githubUpdater';
 
 describe('githubUpdater', () => {
   const originalFetch = globalThis.fetch;
@@ -125,5 +126,97 @@ describe('githubUpdater', () => {
     });
 
     expect(useUpdaterStore.getState().phase).toBe('installer_opened');
+  });
+
+  describe('update button', () => {
+    const release = (latestVersion: string): UpdateCheckResult => ({
+      status: 'update_available',
+      currentVersion: '1.0.4',
+      latestVersion,
+      releaseNotes: [],
+      apkUrl: 'https://example.com/worti-release.apk',
+      apkSizeBytes: 180_000_000,
+      publishedAt: null,
+      source: 'github_release',
+    });
+    const base = { checking: false, updateInfo: null, downloadingVersion: null };
+
+    test('nothing known yet offers a check', () => {
+      expect(resolveUpdateAction({ ...base, phase: 'idle' }, '1.0.4')).toEqual({ kind: 'check' });
+    });
+
+    test('a newer release that is not on the device offers the download', () => {
+      expect(
+        resolveUpdateAction({ ...base, phase: 'update_available', updateInfo: release('1.0.5') }, '1.0.4'),
+      ).toEqual({ kind: 'download', version: '1.0.5', sizeBytes: 180_000_000 });
+    });
+
+    test('a running download shows progress, whatever else is known', () => {
+      expect(
+        resolveUpdateAction(
+          { ...base, phase: 'downloading', checking: true, updateInfo: release('1.0.5'), downloadingVersion: '1.0.5' },
+          '1.0.4',
+        ),
+      ).toEqual({ kind: 'downloading', version: '1.0.5' });
+    });
+
+    test('a finished download offers the install, also after a restart without a check', () => {
+      expect(
+        resolveUpdateAction({ ...base, phase: 'ready_to_install', downloadingVersion: '1.0.5' }, '1.0.4'),
+      ).toEqual({ kind: 'install', version: '1.0.5' });
+      expect(
+        resolveUpdateAction(
+          { ...base, phase: 'installer_opened', updateInfo: release('1.0.5'), downloadingVersion: '1.0.5' },
+          '1.0.4',
+        ),
+      ).toEqual({ kind: 'install', version: '1.0.5' });
+    });
+
+    test('a waiting package older than the newest release is replaced by a download', () => {
+      expect(
+        resolveUpdateAction(
+          { ...base, phase: 'ready_to_install', updateInfo: release('1.0.6'), downloadingVersion: '1.0.5' },
+          '1.0.4',
+        ),
+      ).toEqual({ kind: 'download', version: '1.0.6', sizeBytes: 180_000_000 });
+    });
+
+    test('same version as installed means up to date', () => {
+      expect(
+        resolveUpdateAction(
+          { ...base, phase: 'up_to_date', updateInfo: { ...release('1.0.4'), status: 'up_to_date' } },
+          '1.0.4',
+        ),
+      ).toEqual({ kind: 'up_to_date' });
+    });
+
+    test('a check keeps a waiting package on screen', async () => {
+      useUpdaterStore.setState({
+        phase: 'ready_to_install',
+        checking: false,
+        updateInfo: null,
+        downloadingVersion: '99.0.0',
+      });
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          tag_name: 'v99.0.0',
+          assets: [{ name: 'worti-release.apk', size: 1, browser_download_url: 'https://example.com/a.apk' }],
+        }),
+      });
+      await useUpdaterStore.getState().checkUpdate();
+      const state = useUpdaterStore.getState();
+      expect(state.phase).toBe('ready_to_install');
+      expect(state.updateInfo?.latestVersion).toBe('99.0.0');
+      expect(resolveUpdateAction(state)).toEqual({ kind: 'install', version: '99.0.0' });
+    });
+
+    test('a silent check that fails stays quiet', async () => {
+      useUpdaterStore.setState({ phase: 'idle', checking: false, updateInfo: null, error: null });
+      globalThis.fetch = jest.fn().mockRejectedValue(new Error('offline'));
+      await useUpdaterStore.getState().checkUpdate({ silent: true });
+      expect(useUpdaterStore.getState().phase).toBe('idle');
+      expect(useUpdaterStore.getState().error).toBeNull();
+    });
   });
 });

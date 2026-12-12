@@ -103,6 +103,8 @@ export default function NumbersStudioScreen() {
   const settings = useAppStore((s) => s.settings);
   const playSteps = useAppStore((s) => s.playSteps);
   const stopAudio = useAppStore((s) => s.stopAudio);
+  const markGlyphTraced = useAppStore((s) => s.markGlyphTraced);
+  const tracedGlyphs = useAppStore((s) => s.settings.tracedGlyphs);
   const childName = normalizeChildName(settings.childName);
 
   const [maxRange, setMaxRange] = useState<10 | 20>(10);
@@ -384,7 +386,7 @@ export default function NumbersStudioScreen() {
               >
                 <Ionicons
                   name="nutrition"
-                  size={16}
+                  size={24}
                   color={tab === 'count' ? '#FFFFFF' : Colors.textPrimary}
                 />
                 <Text style={[styles.modeTabText, tab === 'count' && styles.modeTabTextActive]}>
@@ -406,8 +408,8 @@ export default function NumbersStudioScreen() {
                 ]}
               >
                 <Ionicons
-                  name="brush"
-                  size={16}
+                  name="pencil"
+                  size={24}
                   color={tab === 'trace' ? '#FFFFFF' : Colors.textPrimary}
                 />
                 <Text style={[styles.modeTabText, tab === 'trace' && styles.modeTabTextActive]}>
@@ -531,7 +533,20 @@ export default function NumbersStudioScreen() {
               <TracingCanvas
                 character={String(activeNumber.value)}
                 accentColor={activeNumber.color}
+                onDemoStart={() => {
+                  // Children here cannot read yet: Worti says what happens and what to do.
+                  void playSteps(
+                    [
+                      {
+                        kind: 'speech',
+                        text: `Die ${activeNumber.german}! Schau mal, so schreibt man sie. Und jetzt du, ${childName}!`,
+                      },
+                    ],
+                    `num-demo:${activeNumber.value}`,
+                  );
+                }}
                 onComplete={() => {
+                  void markGlyphTraced(String(activeNumber.value));
                   setMascotMood('celebrate');
                   void playSteps(
                     [
@@ -575,6 +590,11 @@ export default function NumbersStudioScreen() {
                   <Text style={[styles.numPillDigit, { color: active ? '#FFFFFF' : n.color }]}>
                     {n.value}
                   </Text>
+                  {tracedGlyphs?.includes(String(n.value)) ? (
+                    <View style={styles.tileStar}>
+                      <Ionicons name="star" size={12} color="#FFFFFF" />
+                    </View>
+                  ) : null}
                 </Pressable>
               );
             })}
@@ -698,8 +718,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
+    gap: 8,
+    minHeight: 52,
+    paddingVertical: 10,
     borderRadius: Radii.pill,
     backgroundColor: Colors.surfaceMuted,
     borderWidth: 1.5,
@@ -871,6 +892,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...Shadows.card,
+  },
+  tileStar: {
+    position: 'absolute',
+    top: -7,
+    right: -7,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.orange,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
   },
   numPillActive: {
     transform: [{ scale: 1.08 }],

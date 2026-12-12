@@ -2,6 +2,8 @@ import * as SQLite from 'expo-sqlite';
 import { createEmptyGameStats } from '../../types';
 import type {
   AppSettings,
+  DailyUsage,
+  GameResultRecord,
   GameStatsSummary,
   GameType,
   StoredArtwork,
@@ -178,7 +180,49 @@ class NativeWortiDatabase implements IWortiDatabase {
 
   async resetAllProgress(): Promise<void> {
     const db = await this.ensureDb();
-    await db.execAsync('DELETE FROM favorites; DELETE FROM word_progress; DELETE FROM game_results;');
+    await db.execAsync(
+      'DELETE FROM favorites; DELETE FROM word_progress; DELETE FROM game_results; DELETE FROM daily_usage;',
+    );
+  }
+
+  async listGameResults(sinceMs: number = 0): Promise<GameResultRecord[]> {
+    const db = await this.ensureDb();
+    const rows = await db.getAllAsync<{
+      game_type: string;
+      target_word_id: string;
+      category_id: string | null;
+      correct: number;
+      played_at: number;
+    }>(
+      'SELECT game_type, target_word_id, category_id, correct, played_at FROM game_results WHERE played_at >= ? ORDER BY played_at ASC',
+      [sinceMs],
+    );
+    return rows.map((r) => ({
+      gameType: r.game_type as GameType,
+      targetWordId: r.target_word_id,
+      categoryId: r.category_id,
+      correct: r.correct === 1,
+      playedAt: r.played_at,
+    }));
+  }
+
+  async addUsage(day: string, deltaMs: number): Promise<void> {
+    if (!(deltaMs > 0)) return;
+    const db = await this.ensureDb();
+    await db.runAsync(
+      `INSERT INTO daily_usage (day, active_ms) VALUES (?, ?)
+       ON CONFLICT(day) DO UPDATE SET active_ms = active_ms + excluded.active_ms`,
+      [day, Math.round(deltaMs)],
+    );
+  }
+
+  async listUsage(sinceDay: string = ''): Promise<DailyUsage[]> {
+    const db = await this.ensureDb();
+    const rows = await db.getAllAsync<{ day: string; active_ms: number }>(
+      'SELECT day, active_ms FROM daily_usage WHERE day >= ? ORDER BY day ASC',
+      [sinceDay],
+    );
+    return rows.map((r) => ({ day: r.day, activeMs: r.active_ms }));
   }
 
   async listArtworks(): Promise<StoredArtwork[]> {
