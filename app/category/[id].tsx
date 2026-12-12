@@ -44,6 +44,7 @@ export default function CategoryScreen() {
         subtitle={settings.showTurkishSubtitle ? category.turkishName : undefined}
         accentColor={category.accentColor}
         maxWidth={layout.containerMaxWidth}
+        companion
         rightSlot={
           <View style={styles.headerActions}>
             <Pressable

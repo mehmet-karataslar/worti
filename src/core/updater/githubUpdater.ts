@@ -1,16 +1,15 @@
 import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 
-export const APP_VERSION = '1.0.5';
+export const APP_VERSION = '1.0.6';
 export const GITHUB_OWNER = 'mehmet-karataslar';
 export const GITHUB_REPO = 'worti';
 export const GITHUB_RELEASES_LATEST_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 export const GITHUB_VERSION_JSON_URL = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/version.json`;
 
 export const CURRENT_RELEASE_NOTES: string[] = [
-  'Güncelleme artık arka planda iniyor: ekrandan ya da uygulamadan çıksanız da devam eder; İndir, ilerleme çubuğu ve Güncelle düğmesi tek kartta',
-  'Yeni Veli Alanı: günlük ve haftalık oynama süresi, en sevilen oyun ve dünya, hangi aşamada olduğu, beceriler ve birlikte tekrar edilecek kelimeler',
-  'Harf ve sayı yazma düzeltildi: harfin tamamı çizilmeden tamamlanmış sayılmaz; yol gibi dolan harf, başlangıç yıldızı ve nasıl yazıldığını gösteren el',
-  'Okuma bilmeyen çocuklar için: Worti yazmadan önce Almanca anlatır, yazılan harf ve sayılar yıldız kazanır, düğmeler büyüdü',
+  'Yeni karakter: Hivda\'ya benzeyen çizgi kız açılışta el sallar, kollarını açar ve Almanca karşılar (Hallo Hivda! Wo warst du? Ich habe dich vermisst!)',
+  'Karakter artık her yerde: ana harita, alfabe, sayılar, boyama, kelime kartları, favoriler ve tüm oyunlar; doğru cevapta sevinir, dokununca el sallar',
+  'Güncelleme indirilirken tekrar tekrar gelen bildirim ve bildirim sesi kaldırıldı; ilerleme yalnızca uygulamanın içinde görünür',
 ];
 
 export type UpdateStatus = 'up_to_date' | 'update_available';

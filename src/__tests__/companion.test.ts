@@ -3,6 +3,7 @@ import {
   MISS_YOU_THRESHOLD_MS,
   getGamesHubGreeting,
   getIdleNudge,
+  getOpeningScene,
   getPraisePhrase,
   getSessionCelebration,
   getTapChatLine,
@@ -43,5 +44,20 @@ describe('hivdaCompanion personalization', () => {
     const cel = getSessionCelebration('Hivda', () => 0.1);
     expect(cel.title).toContain('Hivda');
     expect(cel.spoken).toContain('Hivda');
+  });
+
+  test('the opening scene waves hello by name, opens the arms, then cheers', () => {
+    const scene = getOpeningScene('Hivda', false, () => 0);
+    expect(scene.map((l) => l.gesture)).toEqual(['wave', 'open', 'cheer']);
+    expect(scene[0].text).toBe('Hallo Hivda!');
+    expect(scene[1].text.toLowerCase()).not.toContain('vermisst');
+    for (const line of scene) expect(line.text.trim().length).toBeGreaterThan(0);
+  });
+
+  test('after a longer break the opening scene says she missed the child', () => {
+    const scene = getOpeningScene('', true, () => 0);
+    expect(scene[0].text).toBe('Hallo Hivda!');
+    expect(scene[1].text.toLowerCase()).toContain('vermisst');
+    expect(scene[1].text).toContain('Wo warst du');
   });
 });

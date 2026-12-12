@@ -41,6 +41,8 @@ interface AppState {
   currentlyPlayingTag: string | null;
   germanDeviceVoiceAvailable: boolean | null;
   welcomeGreeting: string;
+  /** True when the child has been away for a while ("I missed you"). */
+  welcomeIsMissYou: boolean;
   hasSpokenSessionWelcome: boolean;
 
   initialize: () => Promise<void>;
@@ -80,6 +82,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   currentlyPlayingTag: null,
   germanDeviceVoiceAvailable: null,
   welcomeGreeting: `Hallo ${DEFAULT_CHILD_NAME}! Los geht's!`,
+  welcomeIsMissYou: false,
   hasSpokenSessionWelcome: false,
 
   initialize: async () => {
@@ -117,6 +120,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       settings,
       germanDeviceVoiceAvailable: hasVoice,
       welcomeGreeting: welcome.text,
+      welcomeIsMissYou: welcome.isMissYou,
     });
 
     void database.saveSettings(settings);

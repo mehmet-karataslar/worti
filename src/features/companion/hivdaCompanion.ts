@@ -23,7 +23,7 @@ export function getWelcomeGreeting(
   const n = normalizeChildName(name);
   if (typeof lastActiveAt === 'number' && lastActiveAt > 0 && now - lastActiveAt >= MISS_YOU_THRESHOLD_MS) {
     const missLines = [
-      `Ich habe dich vermisst, ${n}! Wo warst du?`,
+      `Hallo ${n}! Wo warst du? Ich habe dich vermisst!`,
       `Hallo ${n}! Ich habe dich so vermisst! Lass uns wieder spielen!`,
     ] as const;
     return { text: pickRandom(missLines, rng), isMissYou: true };
@@ -117,4 +117,32 @@ export function getGamesHubGreeting(name?: string, index: number = 0): string {
   ] as const;
   const safeIdx = ((Math.floor(index) % lines.length) + lines.length) % lines.length;
   return lines[safeIdx];
+}
+
+export interface OpeningLine {
+  /** What she says (German). */
+  text: string;
+  /** What her arms do while she says it. */
+  gesture: 'wave' | 'open' | 'cheer';
+}
+
+/**
+ * The little scene on the opening screen: she waves hello, opens her arms
+ * (missing the child after a longer break), then cheers to start playing.
+ */
+export function getOpeningScene(
+  name?: string,
+  isMissYou: boolean = false,
+  rng: () => number = Math.random,
+): OpeningLine[] {
+  const n = normalizeChildName(name);
+  const middle = isMissYou
+    ? (['Wo warst du? Ich habe dich vermisst!', 'Ich habe dich so vermisst! Wo warst du denn?'] as const)
+    : (['Schön, dass du da bist!', 'Ich freue mich so, dass du da bist!'] as const);
+  const last = ['Komm, lass uns spielen!', "Komm mit, los geht's!", 'Komm, wir entdecken etwas Neues!'] as const;
+  return [
+    { text: `Hallo ${n}!`, gesture: 'wave' },
+    { text: pickRandom(middle, rng), gesture: 'open' },
+    { text: pickRandom(last, rng), gesture: 'cheer' },
+  ];
 }

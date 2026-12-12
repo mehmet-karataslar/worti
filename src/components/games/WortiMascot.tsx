@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Colors, Radii, Shadows } from '../../theme';
+import { HivdaCharacter } from '../character';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -26,108 +27,8 @@ export function WortiMascot({
   size = 'md',
   onPress,
 }: WortiMascotProps) {
-  const bobY = useRef(new Animated.Value(0)).current;
-  const wingTilt = useRef(new Animated.Value(0)).current;
-  const blinkScaleY = useRef(new Animated.Value(1)).current;
   const tapBounce = useRef(new Animated.Value(1)).current;
-
-  // Breathing bob & mood motion
-  useEffect(() => {
-    let bobLoop: Animated.CompositeAnimation;
-    let wingLoop: Animated.CompositeAnimation;
-
-    if (mood === 'celebrate' || mood === 'happy') {
-      bobLoop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(bobY, {
-            toValue: mood === 'celebrate' ? -11 : -6,
-            duration: mood === 'celebrate' ? 280 : 420,
-            easing: Easing.out(Easing.quad),
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-          Animated.timing(bobY, {
-            toValue: 0,
-            duration: mood === 'celebrate' ? 280 : 420,
-            easing: Easing.in(Easing.quad),
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-        ]),
-      );
-      wingLoop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(wingTilt, {
-            toValue: 1,
-            duration: 240,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-          Animated.timing(wingTilt, {
-            toValue: 0,
-            duration: 240,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-        ]),
-      );
-    } else {
-      bobLoop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(bobY, {
-            toValue: -4,
-            duration: 1300,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-          Animated.timing(bobY, {
-            toValue: 0,
-            duration: 1300,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-        ]),
-      );
-      wingLoop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(wingTilt, {
-            toValue: 0.45,
-            duration: 900,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-          Animated.timing(wingTilt, {
-            toValue: 0,
-            duration: 900,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-        ]),
-      );
-    }
-
-    bobLoop.start();
-    wingLoop.start();
-    return () => {
-      bobLoop.stop();
-      wingLoop.stop();
-    };
-  }, [mood, bobY, wingTilt]);
-
-  // Periodic cute eye blink
-  useEffect(() => {
-    const blinkLoop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(2600),
-        Animated.timing(blinkScaleY, {
-          toValue: 0.1,
-          duration: 75,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-        Animated.timing(blinkScaleY, {
-          toValue: 1,
-          duration: 90,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-      ]),
-    );
-    blinkLoop.start();
-    return () => blinkLoop.stop();
-  }, [blinkScaleY]);
+  const [waveSignal, setWaveSignal] = useState(0);
 
   const handlePress = () => {
     tapBounce.setValue(0.86);
@@ -137,19 +38,9 @@ export function WortiMascot({
       tension: 140,
       useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
+    setWaveSignal((n) => n + 1);
     if (onPress) onPress();
   };
-
-  const leftWingRot = wingTilt.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['10deg', '-26deg'],
-  });
-  const rightWingRot = wingTilt.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['-10deg', '26deg'],
-  });
-  const bodyTilt =
-    mood === 'listening' ? '-5deg' : mood === 'encourage' ? '4deg' : '0deg';
 
   const avatarScale = SCALE_MAP[size];
 
@@ -157,54 +48,11 @@ export function WortiMascot({
     <Animated.View
       style={[
         styles.birdWrap,
-        {
-          transform: [
-            { scale: avatarScale },
-            { translateY: bobY },
-            { rotate: bodyTilt },
-            { scale: tapBounce },
-          ],
-        },
+        { transform: [{ scale: avatarScale }, { scale: tapBounce }] },
       ]}
     >
-      {/* Cute Owl Ear Tufts */}
-      <View style={styles.tuftLeft} />
-      <View style={styles.tuftRight} />
-
-      {/* Left & Right Wings */}
-      <Animated.View
-        style={[styles.wing, styles.wingLeft, { transform: [{ rotate: leftWingRot }] }]}
-      />
-      <Animated.View
-        style={[styles.wing, styles.wingRight, { transform: [{ rotate: rightWingRot }] }]}
-      />
-
-      {/* Round Body */}
-      <View style={styles.body}>
-        {/* Cream Belly */}
-        <View style={styles.belly} />
-
-        {/* Expressive Blinking Eyes */}
-        <View style={styles.eyesRow}>
-          <Animated.View style={[styles.eyeWhite, { transform: [{ scaleY: blinkScaleY }] }]}>
-            <View style={styles.pupil}>
-              <View style={styles.eyeSpark} />
-            </View>
-          </Animated.View>
-          <Animated.View style={[styles.eyeWhite, { transform: [{ scaleY: blinkScaleY }] }]}>
-            <View style={styles.pupil}>
-              <View style={styles.eyeSpark} />
-            </View>
-          </Animated.View>
-        </View>
-
-        {/* Rosy Cheeks & Orange Beak */}
-        <View style={styles.faceBottom}>
-          <View style={styles.cheek} />
-          <View style={styles.beak} />
-          <View style={styles.cheek} />
-        </View>
-      </View>
+      {/* The child's own figure: waves hello, blinks, hops when celebrating. */}
+      <HivdaCharacter variant="bust" size={76} mood={mood} waveSignal={waveSignal} />
 
       {/* Optional Listening Headphones Badge */}
       {mood === 'listening' ? (
@@ -226,7 +74,7 @@ export function WortiMascot({
     <View style={styles.row}>
       <Pressable
         accessibilityRole={onPress ? 'button' : undefined}
-        accessibilityLabel={speech ? `Worti sagt: ${speech}` : 'Worti Maskottchen'}
+        accessibilityLabel={speech ?? 'Hallo!'}
         disabled={!onPress}
         onPress={handlePress}
         style={styles.mascotBox}
@@ -271,110 +119,6 @@ const styles = StyleSheet.create({
     height: 68,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  tuftLeft: {
-    position: 'absolute',
-    top: 2,
-    left: 14,
-    width: 14,
-    height: 14,
-    borderRadius: 4,
-    backgroundColor: '#3A7EC2',
-    transform: [{ rotate: '-20deg' }],
-  },
-  tuftRight: {
-    position: 'absolute',
-    top: 2,
-    right: 14,
-    width: 14,
-    height: 14,
-    borderRadius: 4,
-    backgroundColor: '#3A7EC2',
-    transform: [{ rotate: '20deg' }],
-  },
-  wing: {
-    position: 'absolute',
-    top: 26,
-    width: 16,
-    height: 28,
-    borderRadius: 10,
-    backgroundColor: '#3A7EC2',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  wingLeft: {
-    left: 0,
-  },
-  wingRight: {
-    right: 0,
-  },
-  body: {
-    width: 56,
-    height: 58,
-    borderRadius: 28,
-    backgroundColor: Colors.blue,
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    ...Shadows.card,
-  },
-  belly: {
-    position: 'absolute',
-    bottom: -6,
-    width: 36,
-    height: 30,
-    borderRadius: 18,
-    backgroundColor: '#FFF7E8',
-  },
-  eyesRow: {
-    flexDirection: 'row',
-    gap: 5,
-    marginTop: 2,
-  },
-  eyeWhite: {
-    width: 17,
-    height: 17,
-    borderRadius: 9,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pupil: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: '#1E293B',
-    alignItems: 'flex-end',
-    justifyContent: 'flex-start',
-    padding: 1.5,
-  },
-  eyeSpark: {
-    width: 3,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: '#FFFFFF',
-  },
-  faceBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  cheek: {
-    width: 8,
-    height: 5,
-    borderRadius: 4,
-    backgroundColor: Colors.pink,
-    opacity: 0.75,
-  },
-  beak: {
-    width: 10,
-    height: 9,
-    borderRadius: 4,
-    backgroundColor: Colors.orange,
-    transform: [{ rotate: '45deg' }],
   },
   headsetBadge: {
     position: 'absolute',

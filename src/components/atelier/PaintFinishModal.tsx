@@ -4,6 +4,7 @@ import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 're
 import type { ColoringTemplate, DrawAction } from '../../features/atelier';
 import { Colors, Radii, Shadows, Spacing } from '../../theme';
 import { CelebrationBurst } from '../games/CelebrationBurst';
+import { HivdaCharacter } from '../character';
 import { DrawingSvg } from './DrawingSvg';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
@@ -44,7 +45,7 @@ export function PaintFinishModal({ visible, template, actions, onYes, onNo }: Pa
         <Animated.View style={[styles.card, { transform: [{ scale }] }]}>
           <View style={styles.starsRow}>
             <Ionicons name="star" size={30} color={Colors.orange} />
-            <Ionicons name="star" size={40} color={Colors.orange} />
+            <HivdaCharacter variant="bust" size={92} mood="celebrate" />
             <Ionicons name="star" size={30} color={Colors.orange} />
           </View>
 

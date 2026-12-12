@@ -17,6 +17,7 @@ import { useAppStore } from '../../stores/useAppStore';
 import { Colors, getArticleColor, Radii, Shadows, Spacing } from '../../theme';
 import type { Word } from '../../types';
 import { CelebrationBurst } from './CelebrationBurst';
+import { HivdaCharacter } from '../character';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -86,8 +87,8 @@ export function SessionRewardModal({
         <CelebrationBurst trigger={visible ? 1 : 0} active={visible} />
 
         <Animated.View style={[styles.card, { transform: [{ scale: scaleAnim }] }]}>
-          <View style={[styles.trophyCircle, { backgroundColor: '#FFF4DA' }]}>
-            <Ionicons name="trophy" size={46} color={Colors.orange} />
+          <View style={styles.heroFigure}>
+            <HivdaCharacter variant="full" size={150} mood="celebrate" />
           </View>
 
           <Text style={styles.title}>{resolvedTitle}</Text>
@@ -192,14 +193,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.surface,
     ...Shadows.floating,
   },
-  trophyCircle: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
+  heroFigure: {
     alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 3,
-    borderColor: Colors.orange,
     marginBottom: Spacing.sm,
   },
   title: {

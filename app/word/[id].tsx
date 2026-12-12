@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, ScreenHeader } from '../../src/components';
+import { HivdaCharacter } from '../../src/components/character';
 import {
   formatGermanDisplay,
   getWordById,
@@ -356,13 +357,16 @@ export default function WordDetailScreen() {
             <Ionicons name="arrow-back" size={24} color={Colors.textPrimary} />
           </Pressable>
 
-          {siblings.length > 0 && (
-            <View style={styles.counterPill}>
-              <Text style={styles.counterText}>
-                {activeIndex + 1} / {siblings.length}
-              </Text>
-            </View>
-          )}
+          <View style={styles.topCenter}>
+            <HivdaCharacter variant="bust" size={46} mood="happy" waveSignal={activeIndex} />
+            {siblings.length > 0 && (
+              <View style={styles.counterPill}>
+                <Text style={styles.counterText}>
+                  {activeIndex + 1} / {siblings.length}
+                </Text>
+              </View>
+            )}
+          </View>
 
           <Pressable
             accessibilityRole="button"
@@ -616,6 +620,11 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     alignSelf: 'center',
+  },
+  topCenter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   topBar: {
     flexDirection: 'row',

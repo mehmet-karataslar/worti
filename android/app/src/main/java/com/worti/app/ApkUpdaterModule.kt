@@ -403,6 +403,39 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
     }
   }
 
+  /**
+   * The system download service posts its own notices, and on some phones it
+   * alerts with sound again and again while the bar moves. A silent request
+   * posts nothing at all: the progress is shown inside Worti instead (the strip
+   * on every screen and the card in the parents' area).
+   */
+  private fun buildRequest(apkUrl: String, version: String, silent: Boolean): DownloadManager.Request {
+    val titleVersion = if (version.isNotBlank()) " (v$version)" else ""
+    return DownloadManager.Request(Uri.parse(apkUrl)).apply {
+      setTitle("Worti Güncellemesi$titleVersion")
+      setDescription("Arka planda indiriliyor. Bitince Worti ayarlarından kurabilirsiniz.")
+      setNotificationVisibility(
+        if (silent) DownloadManager.Request.VISIBILITY_HIDDEN
+        else DownloadManager.Request.VISIBILITY_VISIBLE
+      )
+      setMimeType("application/vnd.android.package-archive")
+      addRequestHeader("User-Agent", "Worti-Android-Updater/1.0")
+      setAllowedOverMetered(true)
+      setAllowedOverRoaming(true)
+
+      val extDir = reactApplicationContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+      if (extDir != null) {
+        setDestinationInExternalFilesDir(
+          reactApplicationContext,
+          Environment.DIRECTORY_DOWNLOADS,
+          APK_FILE_NAME
+        )
+      } else {
+        setDestinationUri(Uri.fromFile(targetApkFile()))
+      }
+    }
+  }
+
   @ReactMethod
   fun startBackgroundDownload(apkUrl: String, version: String, promise: Promise) {
     try {
@@ -434,29 +467,13 @@ class ApkUpdaterModule(reactContext: ReactApplicationContext) :
       }
       prefs.edit().remove(KEY_READY_VERSION).apply()
 
-      val titleVersion = if (version.isNotBlank()) " (v$version)" else ""
-      val request = DownloadManager.Request(Uri.parse(apkUrl)).apply {
-        setTitle("Worti Güncellemesi$titleVersion")
-        setDescription("Arka planda indiriliyor. Bitince Worti ayarlarından kurabilirsiniz.")
-        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        setMimeType("application/vnd.android.package-archive")
-        addRequestHeader("User-Agent", "Worti-Android-Updater/1.0")
-        setAllowedOverMetered(true)
-        setAllowedOverRoaming(true)
-
-        val extDir = reactApplicationContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-        if (extDir != null) {
-          setDestinationInExternalFilesDir(
-            reactApplicationContext,
-            Environment.DIRECTORY_DOWNLOADS,
-            APK_FILE_NAME
-          )
-        } else {
-          setDestinationUri(Uri.fromFile(targetFile))
-        }
+      val downloadId = try {
+        getDownloadManager().enqueue(buildRequest(apkUrl, version, silent = true))
+      } catch (_: SecurityException) {
+        // A device that refuses silent downloads still gets the update,
+        // with the system's own download notice.
+        getDownloadManager().enqueue(buildRequest(apkUrl, version, silent = false))
       }
-
-      val downloadId = getDownloadManager().enqueue(request)
       prefs.edit()
         .putLong(KEY_ACTIVE_DOWNLOAD_ID, downloadId)
         .putString(KEY_ACTIVE_VERSION, version)

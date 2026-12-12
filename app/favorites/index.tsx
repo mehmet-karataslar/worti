@@ -3,6 +3,7 @@ import React, { useMemo } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNavBar, EmptyState, WordCard } from '../../src/components';
+import { HivdaCharacter } from '../../src/components/character';
 import { getWordById } from '../../src/core/content/repository';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../../src/stores/useAppStore';
@@ -35,7 +36,10 @@ export default function FavoritesScreen() {
           { maxWidth: layout.containerMaxWidth, paddingHorizontal: layout.horizontalPadding },
         ]}
       >
-        <Text style={styles.title}>Favoriten</Text>
+        <View style={styles.titleRow}>
+          <HivdaCharacter variant="bust" size={46} mood="happy" />
+          <Text style={styles.title}>Favoriten</Text>
+        </View>
         <Text style={styles.countBadge}>{favoriteWords.length}</Text>
       </View>
 
@@ -104,6 +108,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: Spacing.sm,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   title: {
     fontSize: 28,

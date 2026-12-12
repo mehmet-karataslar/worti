@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Colors, Radii, Shadows, Spacing } from '../theme';
+import { HivdaCharacter } from './character';
 
 interface ScreenHeaderProps {
   title: string;
@@ -12,6 +13,8 @@ interface ScreenHeaderProps {
   maxWidth?: number;
   onBack?: () => void;
   rightSlot?: React.ReactNode;
+  /** Shows the child's little figure beside the title (she waves when the page opens). */
+  companion?: boolean;
 }
 
 export function ScreenHeader({
@@ -22,6 +25,7 @@ export function ScreenHeader({
   maxWidth,
   onBack,
   rightSlot,
+  companion = false,
 }: ScreenHeaderProps) {
   const router = useRouter();
 
@@ -50,15 +54,18 @@ export function ScreenHeader({
         <View style={styles.placeholder} />
       )}
 
-      <View style={styles.titleWrap}>
-        <Text style={styles.title} numberOfLines={1}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text style={[styles.subtitle, { color: accentColor }]} numberOfLines={1}>
-            {subtitle}
+      <View style={[styles.titleWrap, companion && styles.titleRow]}>
+        {companion ? <HivdaCharacter variant="bust" size={46} mood="happy" /> : null}
+        <View style={companion ? styles.titleTexts : styles.titleTextsCentered}>
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
           </Text>
-        ) : null}
+          {subtitle ? (
+            <Text style={[styles.subtitle, { color: accentColor }]} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.rightWrap}>{rightSlot ?? <View style={styles.placeholder} />}</View>
@@ -97,6 +104,18 @@ const styles = StyleSheet.create({
   titleWrap: {
     flex: 1,
     alignItems: 'center',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  titleTexts: {
+    flexShrink: 1,
+  },
+  titleTextsCentered: {
+    alignItems: 'center',
+    maxWidth: '100%',
   },
   title: {
     fontSize: 21,
