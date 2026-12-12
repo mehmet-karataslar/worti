@@ -20,6 +20,7 @@ import {
   getInstructionAudio,
   getWordMedia,
 } from '../../src/core/content/repository';
+import { getPraisePhrase, getTryAgainPhrase, normalizeChildName } from '../../src/features/companion';
 import {
   generateLetterHuntRound,
   type AlphabetLetter,
@@ -42,6 +43,7 @@ export default function LetterHuntGameScreen() {
   const recordGameOutcome = useAppStore((s) => s.recordGameOutcome);
   const stopAudio = useAppStore((s) => s.stopAudio);
 
+  const childName = normalizeChildName(settings.childName);
   const [recentLetters, setRecentLetters] = useState<string[]>([]);
   const [round, setRound] = useState<LetterHuntRound | null>(() =>
     generateLetterHuntRound(allWords, settings.gameChoices, []),
@@ -61,7 +63,7 @@ export default function LetterHuntGameScreen() {
     (r: LetterHuntRound) => {
       if (r.mode === 'find_word') {
         void playSteps(
-          [{ kind: 'speech', text: `Welches Bild beginnt mit ${r.targetLetter.speakName}?` }],
+          [{ kind: 'speech', text: `${childName}, welches Bild beginnt mit ${r.targetLetter.speakName}?` }],
           `lh-prompt:${r.targetLetter.letter}`,
         );
       } else {
@@ -69,7 +71,7 @@ export default function LetterHuntGameScreen() {
           [
             {
               kind: 'speech',
-              text: `Mit welchem Buchstaben beginnt ${formatGermanDisplay(r.targetWord.german.fullName)}?`,
+              text: `${childName}, mit welchem Buchstaben beginnt ${formatGermanDisplay(r.targetWord.german.fullName)}?`,
               fallbackAudio: getWordMedia(r.targetWord.id).pronunciation,
             },
           ],
@@ -77,7 +79,7 @@ export default function LetterHuntGameScreen() {
         );
       }
     },
-    [playSteps],
+    [childName, playSteps],
   );
 
   useEffect(() => {
@@ -124,12 +126,13 @@ export default function LetterHuntGameScreen() {
       prev.some((w) => w.id === r.targetWord.id) ? prev : [...prev, r.targetWord],
     );
 
+    const praise = getPraisePhrase(childName);
     void playSteps(
       [
         { kind: 'audio', source: getInstructionAudio('chime_success'), rate: 1.0 },
         {
           kind: 'speech',
-          text: `Super! ${r.targetLetter.speakName} wie ${formatGermanDisplay(r.targetWord.german.fullName)}!`,
+          text: `${praise} ${r.targetLetter.speakName} wie ${formatGermanDisplay(r.targetWord.german.fullName)}!`,
           fallbackAudio: getWordMedia(r.targetWord.id).pronunciation,
         },
       ],
@@ -159,8 +162,12 @@ export default function LetterHuntGameScreen() {
         false,
       );
     }
+    const retry = getTryAgainPhrase(childName);
     void playSteps(
-      [{ kind: 'audio', source: getInstructionAudio('chime_soft'), rate: 1.0 }],
+      [
+        { kind: 'audio', source: getInstructionAudio('chime_soft'), rate: 1.0 },
+        { kind: 'speech', text: retry },
+      ],
       `lh-miss:${key}`,
     );
   };
@@ -211,10 +218,10 @@ export default function LetterHuntGameScreen() {
               size="sm"
               speech={
                 solved
-                  ? `${round.targetLetter.letter} wie ${formatGermanDisplay(round.targetWord.german.fullName)}!`
+                  ? `${getPraisePhrase(childName)} ${round.targetLetter.letter} wie ${formatGermanDisplay(round.targetWord.german.fullName)}!`
                   : round.mode === 'find_word'
-                    ? `Was beginnt mit ${round.targetLetter.letter}?`
-                    : `Welcher Buchstabe passt zu ${formatGermanDisplay(round.targetWord.german.fullName)}?`
+                    ? `${childName}, was beginnt mit ${round.targetLetter.letter}?`
+                    : `${childName}, welcher Buchstabe passt zu ${formatGermanDisplay(round.targetWord.german.fullName)}?`
               }
               onPress={() => speakRoundPrompt(round)}
             />

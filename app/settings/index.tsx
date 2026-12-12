@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -10,6 +10,7 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,14 +21,11 @@ import {
   CURRENT_RELEASE_NOTES,
   GITHUB_OWNER,
   GITHUB_REPO,
-  checkForUpdate,
-  downloadAndInstallUpdate,
-  installCachedApk,
-  type DownloadProgress,
-  type UpdateCheckResult,
 } from '../../src/core/updater';
+import { DEFAULT_CHILD_NAME, normalizeChildName } from '../../src/features/companion';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../../src/stores/useAppStore';
+import { useUpdaterStore } from '../../src/stores/useUpdaterStore';
 import { Colors, Radii, Shadows, Spacing } from '../../src/theme';
 
 export default function SettingsScreen() {
@@ -42,86 +40,31 @@ export default function SettingsScreen() {
   const licenses = useMemo(() => getAllLicenses(), []);
   const [licensesModalOpen, setLicensesModalOpen] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState(() => normalizeChildName(settings.childName));
 
-  type UpdatePhase =
-    | 'idle'
-    | 'checking'
-    | 'up_to_date'
-    | 'update_available'
-    | 'downloading'
-    | 'permission_needed'
-    | 'installer_opened'
-    | 'error';
+  useEffect(() => {
+    setNameDraft(normalizeChildName(settings.childName));
+  }, [settings.childName]);
 
-  const [updatePhase, setUpdatePhase] = useState<UpdatePhase>('idle');
-  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
-  const [downloadProgress, setDownloadProgress] = useState<DownloadProgress>({
-    percent: 0,
-    downloadedBytes: 0,
-    totalBytes: 0,
-  });
-  const [updateError, setUpdateError] = useState<string | null>(null);
+  const updatePhase = useUpdaterStore((s) => s.phase);
+  const updateInfo = useUpdaterStore((s) => s.updateInfo);
+  const downloadProgress = useUpdaterStore((s) => s.downloadProgress);
+  const downloadingVersion = useUpdaterStore((s) => s.downloadingVersion);
+  const updateError = useUpdaterStore((s) => s.error);
+  const syncNativeStatus = useUpdaterStore((s) => s.syncNativeStatus);
+  const checkUpdate = useUpdaterStore((s) => s.checkUpdate);
+  const startDownload = useUpdaterStore((s) => s.startDownload);
+  const installReadyApk = useUpdaterStore((s) => s.installReadyApk);
+  const cancelDownload = useUpdaterStore((s) => s.cancelDownload);
+  const dismissPrompt = useUpdaterStore((s) => s.dismissPrompt);
 
-  const handleCheckUpdate = async () => {
-    setUpdatePhase('checking');
-    setUpdateError(null);
-    try {
-      const result = await checkForUpdate(APP_VERSION);
-      setUpdateInfo(result);
-      setUpdatePhase(result.status === 'update_available' ? 'update_available' : 'up_to_date');
-    } catch (err) {
-      setUpdateError(
-        err instanceof Error ? err.message : 'GitHub sürüm kontrolü sırasında hata oluştu.',
-      );
-      setUpdatePhase('error');
-    }
-  };
+  useEffect(() => {
+    void syncNativeStatus();
+  }, [syncNativeStatus]);
 
-  const handleDownloadAndInstall = async () => {
-    if (!updateInfo?.apkUrl) {
-      setUpdateError('İndirilecek APK bağlantısı bulunamadı.');
-      setUpdatePhase('error');
-      return;
-    }
-    setUpdatePhase('downloading');
-    setDownloadProgress({
-      percent: 0,
-      downloadedBytes: 0,
-      totalBytes: updateInfo.apkSizeBytes ?? 0,
-    });
-    setUpdateError(null);
-    try {
-      const outcome = await downloadAndInstallUpdate(updateInfo.apkUrl, (p) => {
-        setDownloadProgress(p);
-      });
-      if (outcome === 'permission_requested') {
-        setUpdatePhase('permission_needed');
-      } else {
-        setUpdatePhase('installer_opened');
-      }
-    } catch (err) {
-      setUpdateError(
-        err instanceof Error ? err.message : 'APK indirilirken veya kurulurken hata oluştu.',
-      );
-      setUpdatePhase('error');
-    }
-  };
-
-  const handleRetryCachedInstall = async () => {
-    setUpdateError(null);
-    try {
-      const outcome = await installCachedApk();
-      if (outcome === 'permission_requested') {
-        setUpdatePhase('permission_needed');
-      } else {
-        setUpdatePhase('installer_opened');
-      }
-    } catch (err) {
-      setUpdateError(
-        err instanceof Error ? err.message : 'Kurulum başlatılamadı.',
-      );
-      setUpdatePhase('error');
-    }
+  const handleNameChange = (text: string) => {
+    setNameDraft(text);
+    void updateSettings({ childName: text.trim() || DEFAULT_CHILD_NAME });
   };
 
   const formatMb = (bytes: number): string => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -167,6 +110,28 @@ export default function SettingsScreen() {
           </View>
           <Ionicons name="chevron-forward" size={24} color={Colors.textOnColor} />
         </Pressable>
+
+        <Text style={styles.sectionTitle}>Çocuk Profili</Text>
+        <View style={styles.card}>
+          <View style={styles.optionBlock}>
+            <Text style={styles.rowTitle}>Çocuğun Adı</Text>
+            <Text style={styles.rowSub}>
+              Worti maskotu karşılama, özlem, övgü ve tebrik mesajlarında bu ismi Almanca söyler.
+            </Text>
+            <View style={styles.profileInputRow}>
+              <Ionicons name="person-circle" size={26} color={Colors.pink} />
+              <TextInput
+                value={nameDraft}
+                onChangeText={handleNameChange}
+                placeholder="Hivda"
+                placeholderTextColor={Colors.textSecondary}
+                style={styles.nameInput}
+                autoCapitalize="words"
+                returnKeyType="done"
+              />
+            </View>
+          </View>
+        </View>
 
         <Text style={styles.sectionTitle}>Lernen & Audio</Text>
         <View style={styles.card}>
@@ -296,7 +261,7 @@ export default function SettingsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Güncelle ve güncellemeleri kontrol et"
             disabled={updatePhase === 'checking' || updatePhase === 'downloading'}
-            onPress={() => void handleCheckUpdate()}
+            onPress={() => void checkUpdate()}
             style={({ pressed }) => [
               styles.updateCheckBtn,
               (updatePhase === 'checking' || updatePhase === 'downloading') && styles.btnDisabled,
@@ -343,7 +308,7 @@ export default function SettingsScreen() {
               <View style={styles.updateConfirmRow}>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => void handleDownloadAndInstall()}
+                  onPress={() => void startDownload()}
                   style={({ pressed }) => [styles.installNowBtn, pressed && styles.pressed]}
                 >
                   <Ionicons name="download" size={18} color={Colors.textOnColor} />
@@ -351,7 +316,7 @@ export default function SettingsScreen() {
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setUpdatePhase('idle')}
+                  onPress={dismissPrompt}
                   style={({ pressed }) => [styles.cancelUpdateBtn, pressed && styles.pressed]}
                 >
                   <Text style={styles.cancelUpdateText}>Vazgeç</Text>
@@ -364,7 +329,8 @@ export default function SettingsScreen() {
             <View style={styles.downloadingBox}>
               <View style={styles.downloadStatusRow}>
                 <Text style={styles.downloadingTitle}>
-                  İndiriliyor... %{downloadProgress.percent}
+                  İndiriliyor{downloadingVersion ? ` (v${downloadingVersion})` : ''}... %
+                  {downloadProgress.percent}
                 </Text>
                 {downloadProgress.totalBytes > 0 ? (
                   <Text style={styles.downloadingMeta}>
@@ -381,6 +347,37 @@ export default function SettingsScreen() {
                   ]}
                 />
               </View>
+              <View style={styles.downloadFooterRow}>
+                <Text style={styles.downloadBgHint}>
+                  Sayfadan çıksanız bile indirme arka planda devam eder.
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void cancelDownload()}
+                  style={({ pressed }) => [styles.cancelDlBtn, pressed && styles.pressed]}
+                >
+                  <Text style={styles.cancelDlText}>İptal Et</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
+
+          {updatePhase === 'ready_to_install' && (
+            <View style={styles.readyInstallBox}>
+              <View style={styles.updateAvailableHeader}>
+                <Ionicons name="checkmark-circle" size={20} color={Colors.success} />
+                <Text style={styles.readyInstallTitle}>
+                  İndirme tamamlandı{downloadingVersion ? ` (v${downloadingVersion})` : ''}!
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void installReadyApk()}
+                style={({ pressed }) => [styles.installNowBtn, pressed && styles.pressed]}
+              >
+                <Ionicons name="construct" size={18} color={Colors.textOnColor} />
+                <Text style={styles.installNowText}>Kurulumu Başlat</Text>
+              </Pressable>
             </View>
           )}
 
@@ -392,7 +389,7 @@ export default function SettingsScreen() {
               </Text>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => void handleRetryCachedInstall()}
+                onPress={() => void installReadyApk()}
                 style={({ pressed }) => [styles.installNowBtn, pressed && styles.pressed]}
               >
                 <Ionicons name="construct" size={18} color={Colors.textOnColor} />
@@ -966,6 +963,64 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: Colors.heart,
+  },
+  profileInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: Colors.surfaceMuted,
+    borderRadius: Radii.md,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  nameInput: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    paddingVertical: 2,
+  },
+  downloadFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 2,
+  },
+  downloadBgHint: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+  cancelDlBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radii.md,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  cancelDlText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.heart,
+  },
+  readyInstallBox: {
+    backgroundColor: Colors.successSoft,
+    borderRadius: Radii.md,
+    padding: 12,
+    gap: 10,
+    borderWidth: 1.5,
+    borderColor: Colors.success,
+  },
+  readyInstallTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '900',
+    color: Colors.success,
   },
   notesSection: {
     gap: 6,

@@ -1,16 +1,16 @@
 import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 
-export const APP_VERSION = '1.0.2';
+export const APP_VERSION = '1.0.3';
 export const GITHUB_OWNER = 'mehmet-karataslar';
 export const GITHUB_REPO = 'worti';
 export const GITHUB_RELEASES_LATEST_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 export const GITHUB_VERSION_JSON_URL = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/version.json`;
 
 export const CURRENT_RELEASE_NOTES: string[] = [
-  'Yeni Almanca Alfabe Stüdyosu (A–Z, Ä, Ö, Ü, ß): Kelime bağlantıları, otomatik tur ve parmakla çizim',
-  'Yeni Görsel Destekli Sayılar Modülü (0–20): Her sayının altında dokunarak sayılabilen gerçek meyve fotoğrafları',
-  'Oyun Dünyasına 3 yeni oyun: Früchte-Korb (Sepete Meyve Topla), Zähl mit! ve Buchstaben-Jagd',
-  'Ana ekranda ABC & 123 özel keşif kartları ve geliştirilmiş okul öncesi animasyonlar',
+  'Yeni Günler, Haftalar & Aylar Modülü (Tage, Wochen & Monate) ve etkileşimli Kalender-Spiel',
+  'Hivda için Almanca sesli arkadaş: karşılama, özlem mesajları, övgü ve tebrik cümleleri',
+  'Gerçek arka plan APK indiricisi: Ayarlar sayfasından veya uygulamadan çıkılsa bile indirme sürer',
+  'Ebeveyn ayarlarında Çocuk Profili düzenleme ve her ekranda canlı indirme durumu çubuğu',
 ];
 
 export type UpdateStatus = 'up_to_date' | 'update_available';
@@ -34,6 +34,23 @@ export interface DownloadProgress {
 
 export type InstallOutcome = 'installer_opened' | 'permission_requested' | 'opened_browser';
 
+export type NativeUpdateState =
+  | 'idle'
+  | 'downloading'
+  | 'ready_to_install'
+  | 'permission_needed'
+  | 'installer_opened'
+  | 'error';
+
+export interface NativeUpdateEvent {
+  state: NativeUpdateState;
+  percent: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  version: string;
+  error?: string;
+}
+
 interface GitHubAsset {
   name?: string;
   size?: number;
@@ -56,13 +73,38 @@ interface VersionJsonResponse {
 }
 
 interface NativeApkUpdaterInterface {
-  downloadAndInstall(apkUrl: string): Promise<'installer_opened' | 'permission_requested'>;
-  installCachedApk(): Promise<'installer_opened' | 'permission_requested'>;
+  startBackgroundDownload?: (apkUrl: string, version: string) => Promise<string>;
+  getDownloadStatus?: () => Promise<Partial<NativeUpdateEvent>>;
+  cancelDownload?: () => Promise<boolean>;
+  downloadAndInstall: (apkUrl: string) => Promise<'installer_opened' | 'permission_requested'>;
+  installCachedApk: () => Promise<'installer_opened' | 'permission_requested'>;
 }
 
 function getNativeUpdater(): NativeApkUpdaterInterface | null {
   const mod = NativeModules?.ApkUpdater as NativeApkUpdaterInterface | undefined;
   return mod ?? null;
+}
+
+function normalizeNativeEvent(payload?: Partial<NativeUpdateEvent>): NativeUpdateEvent {
+  const rawState = payload?.state;
+  const validStates: NativeUpdateState[] = [
+    'idle',
+    'downloading',
+    'ready_to_install',
+    'permission_needed',
+    'installer_opened',
+    'error',
+  ];
+  const state: NativeUpdateState =
+    rawState && validStates.includes(rawState) ? rawState : 'idle';
+  return {
+    state,
+    percent: Number(payload?.percent ?? 0),
+    downloadedBytes: Number(payload?.downloadedBytes ?? 0),
+    totalBytes: Number(payload?.totalBytes ?? 0),
+    version: typeof payload?.version === 'string' ? payload.version : '',
+    error: typeof payload?.error === 'string' ? payload.error : undefined,
+  };
 }
 
 function parseSemverParts(version: string): [number, number, number] {
@@ -158,6 +200,64 @@ export async function checkForUpdate(
   };
 }
 
+export async function startBackgroundUpdateDownload(
+  apkUrl: string,
+  version: string = '',
+): Promise<'downloading' | 'opened_browser'> {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined') {
+      window.open(apkUrl, '_blank', 'noopener,noreferrer');
+    }
+    return 'opened_browser';
+  }
+
+  const nativeUpdater = getNativeUpdater();
+  if (!nativeUpdater) {
+    throw new Error('Bu cihazda yerel APK güncelleyici modülü bulunamadı.');
+  }
+  if (nativeUpdater.startBackgroundDownload) {
+    await nativeUpdater.startBackgroundDownload(apkUrl, version);
+    return 'downloading';
+  }
+  await nativeUpdater.downloadAndInstall(apkUrl);
+  return 'downloading';
+}
+
+export async function getBackgroundDownloadStatus(): Promise<NativeUpdateEvent> {
+  if (Platform.OS === 'web') {
+    return normalizeNativeEvent({ state: 'idle' });
+  }
+  const nativeUpdater = getNativeUpdater();
+  if (!nativeUpdater?.getDownloadStatus) {
+    return normalizeNativeEvent({ state: 'idle' });
+  }
+  const raw = await nativeUpdater.getDownloadStatus();
+  return normalizeNativeEvent(raw);
+}
+
+export async function cancelBackgroundDownload(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const nativeUpdater = getNativeUpdater();
+  if (nativeUpdater?.cancelDownload) {
+    await nativeUpdater.cancelDownload();
+  }
+}
+
+export function subscribeToUpdateEvents(
+  listener: (event: NativeUpdateEvent) => void,
+): () => void {
+  if (Platform.OS === 'web') {
+    return () => {};
+  }
+  const sub = DeviceEventEmitter.addListener(
+    'WortiUpdateEvent',
+    (payload: Partial<NativeUpdateEvent>) => {
+      listener(normalizeNativeEvent(payload));
+    },
+  );
+  return () => sub.remove();
+}
+
 export async function downloadAndInstallUpdate(
   apkUrl: string,
   onProgress?: (progress: DownloadProgress) => void,
@@ -174,23 +274,24 @@ export async function downloadAndInstallUpdate(
     throw new Error('Bu cihazda yerel APK güncelleyici modülü bulunamadı.');
   }
 
-  const subscription = DeviceEventEmitter.addListener(
-    'WortiUpdateProgress',
-    (payload: Partial<DownloadProgress>) => {
-      if (onProgress) {
-        onProgress({
-          percent: Number(payload.percent ?? 0),
-          downloadedBytes: Number(payload.downloadedBytes ?? 0),
-          totalBytes: Number(payload.totalBytes ?? 0),
-        });
-      }
-    },
-  );
+  const unsub = subscribeToUpdateEvents((ev) => {
+    if (onProgress && ev.state === 'downloading') {
+      onProgress({
+        percent: ev.percent,
+        downloadedBytes: ev.downloadedBytes,
+        totalBytes: ev.totalBytes,
+      });
+    }
+  });
 
   try {
+    if (nativeUpdater.startBackgroundDownload) {
+      await nativeUpdater.startBackgroundDownload(apkUrl, '');
+      return 'installer_opened';
+    }
     return await nativeUpdater.downloadAndInstall(apkUrl);
   } finally {
-    subscription.remove();
+    unsub();
   }
 }
 

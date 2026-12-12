@@ -146,6 +146,7 @@ class NativeWortiDatabase implements IWortiDatabase {
         fruit_basket: { total: 0, correct: 0 },
         count_fruits: { total: 0, correct: 0 },
         letter_hunt: { total: 0, correct: 0 },
+        calendar_quiz: { total: 0, correct: 0 },
       },
     };
 

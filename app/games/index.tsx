@@ -14,6 +14,7 @@ import {
   getWordsWithAltImage,
   getWordsWithNaturalSound,
 } from '../../src/core/content/repository';
+import { getGamesHubGreeting, normalizeChildName } from '../../src/features/companion';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { Colors, Radii, Shadows, Spacing } from '../../src/theme';
@@ -34,7 +35,8 @@ type AdventureRoute =
   | '/games/listen-and-find'
   | '/games/fruit-basket'
   | '/games/count-fruits'
-  | '/games/letter-hunt';
+  | '/games/letter-hunt'
+  | '/games/calendar-quiz';
 
 export default function GamesHubScreen() {
   const { category: initialCat } = useLocalSearchParams<{ category?: string }>();
@@ -43,13 +45,17 @@ export default function GamesHubScreen() {
   const categories = useMemo(() => getCategories(), []);
   const [selectedCat, setSelectedCat] = useState<string | null>(initialCat ?? null);
   const [mascotMood, setMascotMood] = useState<MascotMood>('happy');
+  const [hubTapIdx, setHubTapIdx] = useState(0);
 
   const gameStats = useAppStore((s) => s.gameStats);
   const progressMap = useAppStore((s) => s.progressMap);
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
-  const playInstruction = useAppStore((s) => s.playInstruction);
+  const speakCompanionLine = useAppStore((s) => s.speakCompanionLine);
   const playCategoryAudio = useAppStore((s) => s.playCategoryAudio);
+
+  const childName = normalizeChildName(settings.childName);
+  const hubSpeech = getGamesHubGreeting(childName, hubTapIdx);
 
   const surprisePulse = useRef(new Animated.Value(1)).current;
 
@@ -118,6 +124,7 @@ export default function GamesHubScreen() {
       '/games/fruit-basket',
       '/games/count-fruits',
       '/games/letter-hunt',
+      '/games/calendar-quiz',
     ];
     const picked = worlds[Math.floor(Math.random() * worlds.length)];
     launchGame(picked);
@@ -205,7 +212,7 @@ export default function GamesHubScreen() {
           <View style={[styles.header, { paddingHorizontal: layout.horizontalPadding }]}>
             <View>
               <Text style={styles.title}>Worti Spielwelt</Text>
-              <Text style={styles.subtitleText}>{learnedWordsCount} Wörter entdeckt</Text>
+              <Text style={styles.subtitleText}>{childName} • {learnedWordsCount} Wörter entdeckt</Text>
             </View>
             <View style={styles.treasureBadge}>
               <Ionicons name={levelInfo.icon} size={18} color={levelInfo.color} />
@@ -222,10 +229,12 @@ export default function GamesHubScreen() {
               <WortiMascot
                 mood={mascotMood}
                 size="md"
-                speech="Hallo! Welches Abenteuer spielen wir heute?"
+                speech={hubSpeech}
                 onPress={() => {
+                  const nextIdx = hubTapIdx + 1;
+                  setHubTapIdx(nextIdx);
                   setMascotMood('celebrate');
-                  void playInstruction('greeting', 'hub-greeting');
+                  void speakCompanionLine(getGamesHubGreeting(childName, nextIdx), 'hub-greeting');
                 }}
               />
             </View>
@@ -409,14 +418,14 @@ export default function GamesHubScreen() {
               ))}
             </View>
 
-            {/* ABC & 123 Learning Mini-Games */}
+            {/* ABC, 123 & Kalender Learning Mini-Games */}
             <Text
               style={[
                 styles.sectionLabel,
                 { paddingHorizontal: layout.horizontalPadding, marginTop: Spacing.md },
               ]}
             >
-              ABC & 123 Lernspiele
+              ABC, 123 &amp; Kalender Lernspiele
             </Text>
             <View
               style={[
@@ -451,6 +460,15 @@ export default function GamesHubScreen() {
                   title: 'Buchstaben-Jagd',
                   desc: 'Finde den passenden Anfangsbuchstaben!',
                   stars: gameStats.byGame.letter_hunt?.correct ?? 0,
+                },
+                {
+                  key: 'calendar',
+                  path: '/games/calendar-quiz' as const,
+                  color: Colors.green,
+                  icon: 'calendar' as const,
+                  title: 'Kalender-Spiel',
+                  desc: 'Finde Wochentage & Monate auf Deutsch!',
+                  stars: gameStats.byGame.calendar_quiz?.correct ?? 0,
                 },
               ].map((item) => (
                 <Pressable

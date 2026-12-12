@@ -73,7 +73,8 @@ export type GameType =
   | 'match_photos'
   | 'fruit_basket'
   | 'count_fruits'
-  | 'letter_hunt';
+  | 'letter_hunt'
+  | 'calendar_quiz';
 
 export interface GameStatsSummary {
   totalRounds: number;
@@ -89,6 +90,8 @@ export interface AppSettings {
   audioSpeed: 0.85 | 1.0;
   gameChoices: 2 | 3 | 4;
   speechEngine: SpeechEngine;
+  childName: string;
+  lastActiveAt?: number;
 }
 
 export interface ListenAndFindRound {

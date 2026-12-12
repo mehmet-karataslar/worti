@@ -13,6 +13,7 @@ import {
 } from '../../src/components/games';
 import { TracingCanvas } from '../../src/components/learning';
 import { getInstructionAudio, getWordMedia } from '../../src/core/content/repository';
+import { getPraisePhrase, normalizeChildName } from '../../src/features/companion';
 import {
   COUNTING_ITEMS,
   GERMAN_NUMBERS,
@@ -102,6 +103,7 @@ export default function NumbersStudioScreen() {
   const settings = useAppStore((s) => s.settings);
   const playSteps = useAppStore((s) => s.playSteps);
   const stopAudio = useAppStore((s) => s.stopAudio);
+  const childName = normalizeChildName(settings.childName);
 
   const [maxRange, setMaxRange] = useState<10 | 20>(10);
   const [selectedValue, setSelectedValue] = useState<number>(2);
@@ -187,7 +189,10 @@ export default function NumbersStudioScreen() {
             [
               { kind: 'speech', text: `${stepWord}!` },
               { kind: 'audio', source: getInstructionAudio('chime_success'), rate: 1.0 },
-              { kind: 'speech', text: `Super! ${formatCountPhrase(selectedValue, activeItem)}!` },
+              {
+                kind: 'speech',
+                text: `${getPraisePhrase(childName)} ${formatCountPhrase(selectedValue, activeItem)}!`,
+              },
             ],
             `num-done:${selectedValue}`,
           );
@@ -197,7 +202,7 @@ export default function NumbersStudioScreen() {
         return next;
       });
     },
-    [selectedValue, activeItem, playSteps],
+    [selectedValue, activeItem, childName, playSteps],
   );
 
   const startAutoCount = () => {
@@ -239,10 +244,10 @@ export default function NumbersStudioScreen() {
     selectedValue <= 4 ? 86 : selectedValue <= 8 ? 72 : selectedValue <= 12 ? 64 : 56;
 
   const mascotSpeech = countCompleted
-    ? `Bravo! ${formatCountPhrase(selectedValue, activeItem)}!`
+    ? `${getPraisePhrase(childName)} ${formatCountPhrase(selectedValue, activeItem)}!`
     : selectedValue === 0
-      ? 'Null bedeutet: der Korb ist ganz leer!'
-      : `Tippe auf die ${activeItem.plural} und zähl bis ${activeNumber.german}!`;
+      ? `${childName}, Null bedeutet: der Korb ist ganz leer!`
+      : `${childName}, tippe auf die ${activeItem.plural} und zähl bis ${activeNumber.german}!`;
 
   return (
     <PlaygroundBackdrop variant="meadow">
@@ -531,7 +536,10 @@ export default function NumbersStudioScreen() {
                   void playSteps(
                     [
                       { kind: 'audio', source: getInstructionAudio('chime_success'), rate: 1.0 },
-                      { kind: 'speech', text: `Super! Das ist die ${activeNumber.german}!` },
+                      {
+                        kind: 'speech',
+                        text: `${getPraisePhrase(childName)} Das ist die ${activeNumber.german}!`,
+                      },
                     ],
                     `num-trace:${activeNumber.value}`,
                   );

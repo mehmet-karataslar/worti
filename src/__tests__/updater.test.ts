@@ -1,4 +1,5 @@
 import { checkForUpdate, compareSemver } from '../core/updater/githubUpdater';
+import { useUpdaterStore } from '../stores/useUpdaterStore';
 
 describe('githubUpdater', () => {
   const originalFetch = globalThis.fetch;
@@ -81,5 +82,48 @@ describe('githubUpdater', () => {
     expect(result.source).toBe('version_json');
     expect(result.latestVersion).toBe('1.1.0');
     expect(result.releaseNotes).toEqual(['Otomatik güncelleme testi']);
+  });
+
+  test('useUpdaterStore preserves background download state and handles native events', () => {
+    useUpdaterStore.setState({
+      phase: 'idle',
+      updateInfo: null,
+      downloadProgress: { percent: 0, downloadedBytes: 0, totalBytes: 0 },
+      downloadingVersion: null,
+      error: null,
+    });
+
+    useUpdaterStore.getState().applyNativeEvent({
+      state: 'downloading',
+      percent: 42,
+      downloadedBytes: 75_000_000,
+      totalBytes: 180_000_000,
+      version: '1.0.4',
+    });
+
+    expect(useUpdaterStore.getState().phase).toBe('downloading');
+    expect(useUpdaterStore.getState().downloadProgress.percent).toBe(42);
+    expect(useUpdaterStore.getState().downloadingVersion).toBe('1.0.4');
+
+    useUpdaterStore.getState().applyNativeEvent({
+      state: 'ready_to_install',
+      percent: 100,
+      downloadedBytes: 180_000_000,
+      totalBytes: 180_000_000,
+      version: '1.0.4',
+    });
+
+    expect(useUpdaterStore.getState().phase).toBe('ready_to_install');
+    expect(useUpdaterStore.getState().downloadProgress.percent).toBe(100);
+
+    useUpdaterStore.getState().applyNativeEvent({
+      state: 'installer_opened',
+      percent: 100,
+      downloadedBytes: 180_000_000,
+      totalBytes: 180_000_000,
+      version: '1.0.4',
+    });
+
+    expect(useUpdaterStore.getState().phase).toBe('installer_opened');
   });
 });

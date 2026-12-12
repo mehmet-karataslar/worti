@@ -23,6 +23,7 @@ import {
   getWordsWithNaturalSound,
 } from '../../src/core/content/repository';
 import { generateGuessSoundRound } from '../../src/features/games/gameEngine';
+import { getPraisePhrase, getTryAgainPhrase, normalizeChildName } from '../../src/features/companion';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { Colors, Radii, Shadows, Spacing } from '../../src/theme';
@@ -127,12 +128,13 @@ export default function GuessTheSoundScreen() {
         prev.some((w) => w.id === round.target.id) ? prev : [...prev, round.target],
       );
 
+      const praise = getPraisePhrase(normalizeChildName(settings.childName));
       void playSteps(
         [
           { kind: 'audio', source: getInstructionAudio('chime_success'), rate: 1.0 },
           {
             kind: 'speech',
-            text: `Super! ${formatGermanDisplay(round.target.german.fullName)}`,
+            text: `${praise} ${formatGermanDisplay(round.target.german.fullName)}`,
             fallbackAudio: getWordMedia(round.target.id).pronunciation,
           },
         ],
@@ -155,9 +157,11 @@ export default function GuessTheSoundScreen() {
         loggedWrongRef.current = true;
         void recordGameOutcome('guess_sound', round.target.id, category ?? null, false);
       }
+      const retry = getTryAgainPhrase(normalizeChildName(settings.childName));
       void playSteps(
         [
           { kind: 'audio', source: getInstructionAudio('chime_soft'), rate: 1.0 },
+          { kind: 'speech', text: retry },
           { kind: 'audio', source: getWordMedia(round.target.id).naturalSound, rate: 1.0 },
         ],
         `guess-retry:${round.target.id}`,
@@ -236,8 +240,8 @@ export default function GuessTheSoundScreen() {
               size="sm"
               speech={
                 solved
-                  ? `Super! ${formatGermanDisplay(round.target.german.fullName)}!`
-                  : 'Hör gut zu! Wer macht dieses Geräusch?'
+                  ? `${getPraisePhrase(normalizeChildName(settings.childName))} ${formatGermanDisplay(round.target.german.fullName)}!`
+                  : `${normalizeChildName(settings.childName)}, wer macht dieses Geräusch?`
               }
               onPress={() => playTargetSound(round.target)}
             />

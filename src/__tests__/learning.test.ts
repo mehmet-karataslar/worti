@@ -1,12 +1,18 @@
 import { getAllWords } from '../core/content/repository';
 import {
   GERMAN_ALPHABET,
+  GERMAN_MONTHS,
   GERMAN_NUMBERS,
+  GERMAN_SEASONS,
+  GERMAN_WEEKDAYS,
+  GERMAN_WEEK_CONCEPTS,
   formatCountPhrase,
+  generateCalendarQuizRound,
   generateCountGameRound,
   generateLetterHuntRound,
   getAlphabetWordsForLetter,
   getCountingItemById,
+  getTodayCalendarInfo,
 } from '../features/learning';
 
 describe('learning engines (alphabet & numbers)', () => {
@@ -60,5 +66,50 @@ describe('learning engines (alphabet & numbers)', () => {
     expect(round!.choices).toHaveLength(4);
     expect(new Set(round!.choices.map((c) => c.value)).size).toBe(4);
     expect(round!.choices.some((c) => c.value === round!.target.value)).toBe(true);
+  });
+
+  test('calendar data defines 7 weekdays, 12 months, 4 seasons, and week concepts', () => {
+    expect(GERMAN_WEEKDAYS).toHaveLength(7);
+    expect(GERMAN_WEEKDAYS[0].german).toBe('Montag');
+    expect(GERMAN_WEEKDAYS[6].german).toBe('Sonntag');
+
+    expect(GERMAN_MONTHS).toHaveLength(12);
+    expect(GERMAN_MONTHS[0].german).toBe('Januar');
+    expect(GERMAN_MONTHS[11].german).toBe('Dezember');
+
+    expect(GERMAN_SEASONS).toHaveLength(4);
+    expect(GERMAN_WEEK_CONCEPTS.length).toBeGreaterThanOrEqual(4);
+  });
+
+  test('getTodayCalendarInfo wraps Sunday and Monday boundaries properly', () => {
+    // 2026-12-13 is a Sunday (getDay() === 0)
+    const sunday = new Date(2026, 11, 13);
+    const sunInfo = getTodayCalendarInfo(sunday);
+    expect(sunInfo.weekday.german).toBe('Sonntag');
+    expect(sunInfo.yesterday.german).toBe('Samstag');
+    expect(sunInfo.tomorrow.german).toBe('Montag');
+    expect(sunInfo.month.german).toBe('Dezember');
+    expect(sunInfo.season.id).toBe('winter');
+
+    // 2026-12-14 is a Monday (getDay() === 1)
+    const monday = new Date(2026, 11, 14);
+    const monInfo = getTodayCalendarInfo(monday);
+    expect(monInfo.weekday.german).toBe('Montag');
+    expect(monInfo.yesterday.german).toBe('Sonntag');
+    expect(monInfo.tomorrow.german).toBe('Dienstag');
+  });
+
+  test('generateCalendarQuizRound generates distinct same-kind choices including target', () => {
+    const dayRound = generateCalendarQuizRound('weekday', 4, ['monday'], () => 0.25);
+    expect(dayRound.target.kind).toBe('weekday');
+    expect(dayRound.choices).toHaveLength(4);
+    expect(new Set(dayRound.choices.map((c) => c.id)).size).toBe(4);
+    expect(dayRound.choices.some((c) => c.id === dayRound.target.id)).toBe(true);
+    expect(dayRound.choices.every((c) => c.kind === 'weekday')).toBe(true);
+
+    const monthRound = generateCalendarQuizRound('month', 3, ['january'], () => 0.45);
+    expect(monthRound.target.kind).toBe('month');
+    expect(monthRound.choices).toHaveLength(3);
+    expect(monthRound.choices.every((c) => c.kind === 'month')).toBe(true);
   });
 });

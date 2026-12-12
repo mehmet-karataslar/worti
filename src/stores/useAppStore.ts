@@ -9,6 +9,13 @@ import {
   type InstructionKey,
 } from '../core/content/repository';
 import { database, DEFAULT_SETTINGS } from '../core/database';
+import {
+  DEFAULT_CHILD_NAME,
+  getPraisePhrase,
+  getTryAgainPhrase,
+  getWelcomeGreeting,
+  normalizeChildName,
+} from '../features/companion';
 import type { AppSettings, GameStatsSummary, GameType, Word, WordProgress } from '../types';
 
 const INSTRUCTION_TEXT: Partial<Record<InstructionKey, string>> = {
@@ -31,6 +38,8 @@ interface AppState {
   settings: AppSettings;
   currentlyPlayingTag: string | null;
   germanDeviceVoiceAvailable: boolean | null;
+  welcomeGreeting: string;
+  hasSpokenSessionWelcome: boolean;
 
   initialize: () => Promise<void>;
   toggleFavorite: (wordId: string) => Promise<boolean>;
@@ -40,6 +49,8 @@ interface AppState {
   playWordNaturalSound: (word: Word) => Promise<void>;
   playInstruction: (key: InstructionKey, tag?: string) => Promise<void>;
   playSteps: (steps: PlayStep[], tag?: string) => Promise<void>;
+  speakCompanionLine: (text: string, tag?: string) => Promise<void>;
+  markSessionWelcomeSpoken: () => void;
   stopAudio: () => void;
   recordDetailView: (wordId: string) => Promise<void>;
   recordGameOutcome: (
@@ -64,6 +75,7 @@ const EMPTY_GAME_STATS: GameStatsSummary = {
     fruit_basket: { total: 0, correct: 0 },
     count_fruits: { total: 0, correct: 0 },
     letter_hunt: { total: 0, correct: 0 },
+    calendar_quiz: { total: 0, correct: 0 },
   },
 };
 
@@ -77,6 +89,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   settings: { ...DEFAULT_SETTINGS },
   currentlyPlayingTag: null,
   germanDeviceVoiceAvailable: null,
+  welcomeGreeting: `Hallo ${DEFAULT_CHILD_NAME}! Los geht's!`,
+  hasSpokenSessionWelcome: false,
 
   initialize: async () => {
     if (!audioListenerBound) {
@@ -88,13 +102,22 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (get().initialized) return;
 
     await database.init();
-    const [favorites, progressMap, gameStats, settings, hasVoice] = await Promise.all([
+    const [favorites, progressMap, gameStats, rawSettings, hasVoice] = await Promise.all([
       database.getFavorites(),
       database.getAllProgress(),
       database.getGameStats(),
       database.getSettings(),
       hasGermanDeviceVoice(),
     ]);
+
+    const now = Date.now();
+    const childName = normalizeChildName(rawSettings.childName);
+    const welcome = getWelcomeGreeting(childName, rawSettings.lastActiveAt, now);
+    const settings: AppSettings = {
+      ...rawSettings,
+      childName,
+      lastActiveAt: now,
+    };
 
     set({
       initialized: true,
@@ -103,7 +126,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       gameStats,
       settings,
       germanDeviceVoiceAvailable: hasVoice,
+      welcomeGreeting: welcome.text,
     });
+
+    void database.saveSettings(settings);
   },
 
   toggleFavorite: async (wordId: string) => {
@@ -179,8 +205,18 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   playInstruction: async (key: InstructionKey, tag?: string) => {
     const src = getInstructionAudio(key);
-    const text = INSTRUCTION_TEXT[key];
-    const { settings } = get();
+    const { settings, welcomeGreeting } = get();
+    const childName = normalizeChildName(settings.childName);
+
+    let text = INSTRUCTION_TEXT[key];
+    if (key === 'greeting') {
+      text = welcomeGreeting || getWelcomeGreeting(childName).text;
+    } else if (key === 'bravo_1' || key === 'bravo_2' || key === 'bravo_3') {
+      text = getPraisePhrase(childName);
+    } else if (key === 'try_again') {
+      text = getTryAgainPhrase(childName);
+    }
+
     const steps: PlayStep[] = text
       ? [{ kind: 'speech', text, fallbackAudio: src }]
       : [{ kind: 'audio', source: src, rate: 1.0 }];
@@ -198,6 +234,21 @@ export const useAppStore = create<AppState>((set, get) => ({
       rate: settings.audioSpeed,
       tag,
     });
+  },
+
+  speakCompanionLine: async (text: string, tag?: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const { settings } = get();
+    await audioManager.playSteps([{ kind: 'speech', text: trimmed }], {
+      speechEngine: settings.speechEngine,
+      rate: settings.audioSpeed,
+      tag: tag ?? 'companion',
+    });
+  },
+
+  markSessionWelcomeSpoken: () => {
+    set({ hasSpokenSessionWelcome: true });
   },
 
   stopAudio: () => {

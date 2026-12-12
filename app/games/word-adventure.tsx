@@ -27,13 +27,13 @@ import {
   getWordsByCategory,
 } from '../../src/core/content/repository';
 import { generateWordAdventureSession } from '../../src/features/games/gameEngine';
+import { getPraisePhrase, getTryAgainPhrase, normalizeChildName } from '../../src/features/companion';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { Colors, getArticleColor, Radii, Shadows, Spacing } from '../../src/theme';
 import type { Word, WordAdventureSession } from '../../src/types';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const BRAVO_WORDS = ['Super!', 'Richtig!', 'Toll gemacht!', 'Bravo!'] as const;
 
 type AdventurePhase = 'teach' | 'quiz' | 'celebrate';
 
@@ -227,7 +227,7 @@ export default function WordAdventureScreen() {
       setStars((s) => s + 1);
       setBurstTrigger((t) => t + 1);
 
-      const bravo = BRAVO_WORDS[Math.floor(Math.random() * BRAVO_WORDS.length)];
+      const bravo = getPraisePhrase(normalizeChildName(settings.childName));
       const media = getWordMedia(target.id);
       const steps: PlayStep[] = [
         { kind: 'audio', source: getInstructionAudio('chime_success'), rate: 1.0 },
@@ -260,12 +260,13 @@ export default function WordAdventureScreen() {
         loggedWrongRef.current = true;
         void recordGameOutcome('word_adventure', target.id, category ?? null, false);
       }
+      const retry = getTryAgainPhrase(normalizeChildName(settings.childName));
       void playSteps(
         [
           { kind: 'audio', source: getInstructionAudio('chime_soft'), rate: 1.0 },
           {
             kind: 'speech',
-            text: formatGermanDisplay(target.german.fullName),
+            text: `${retry} ${formatGermanDisplay(target.german.fullName)}`,
             fallbackAudio: getWordMedia(target.id).pronunciation,
           },
         ],

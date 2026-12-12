@@ -1,10 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNavBar, CategoryCard, ParentGateModal } from '../src/components';
+import { WortiMascot, type MascotMood } from '../src/components/games';
 import { getCategories, getWordsByCategory } from '../src/core/content/repository';
+import {
+  getIdleNudge,
+  getTapChatLine,
+  normalizeChildName,
+} from '../src/features/companion';
 import { useResponsiveLayout } from '../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../src/stores/useAppStore';
 import { Colors, Radii, Shadows, Spacing } from '../src/theme';
@@ -22,11 +28,62 @@ export default function HomeScreen() {
   const router = useRouter();
   const layout = useResponsiveLayout();
   const categories = useMemo(() => getCategories(), []);
+  const initialized = useAppStore((s) => s.initialized);
+  const settings = useAppStore((s) => s.settings);
   const progressMap = useAppStore((s) => s.progressMap);
   const currentlyPlayingTag = useAppStore((s) => s.currentlyPlayingTag);
+  const welcomeGreeting = useAppStore((s) => s.welcomeGreeting);
+  const hasSpokenSessionWelcome = useAppStore((s) => s.hasSpokenSessionWelcome);
   const playCategoryAudio = useAppStore((s) => s.playCategoryAudio);
-  const playInstruction = useAppStore((s) => s.playInstruction);
+  const speakCompanionLine = useAppStore((s) => s.speakCompanionLine);
+  const markSessionWelcomeSpoken = useAppStore((s) => s.markSessionWelcomeSpoken);
   const [gateVisible, setGateVisible] = useState(false);
+
+  const childName = normalizeChildName(settings.childName);
+  const [tapIndex, setTapIndex] = useState(0);
+  const [speechText, setSpeechText] = useState<string | null>(null);
+  const [mascotMood, setMascotMood] = useState<MascotMood>('happy');
+  const [interactionTick, setInteractionTick] = useState(0);
+  const nudgeSpokenVisitRef = useRef(false);
+
+  const activeSpeech = speechText ?? welcomeGreeting;
+
+  // Speak welcome greeting once per app session
+  useEffect(() => {
+    if (!initialized || hasSpokenSessionWelcome) return;
+    const timer = setTimeout(() => {
+      markSessionWelcomeSpoken();
+      setMascotMood('happy');
+      void speakCompanionLine(welcomeGreeting, 'hivda-welcome');
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [initialized, hasSpokenSessionWelcome, welcomeGreeting, markSessionWelcomeSpoken, speakCompanionLine]);
+
+  // Gentle 35-second idle nudge while Home is focused (once per visit)
+  useFocusEffect(
+    useCallback(() => {
+      nudgeSpokenVisitRef.current = false;
+      const timer = setTimeout(() => {
+        if (nudgeSpokenVisitRef.current) return;
+        if (useAppStore.getState().currentlyPlayingTag !== null) return;
+        nudgeSpokenVisitRef.current = true;
+        const nudge = getIdleNudge(childName);
+        setSpeechText(nudge);
+        setMascotMood('listening');
+        void speakCompanionLine(nudge, 'hivda-nudge');
+      }, 35000);
+      return () => clearTimeout(timer);
+    }, [childName, interactionTick, speakCompanionLine]),
+  );
+
+  const handleMascotPress = () => {
+    setInteractionTick((t) => t + 1);
+    const line = getTapChatLine(childName, tapIndex);
+    setTapIndex((i) => i + 1);
+    setSpeechText(line);
+    setMascotMood('celebrate');
+    void speakCompanionLine(line, `hivda-tap:${tapIndex}`);
+  };
 
   const exploredByCategory = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -42,6 +99,7 @@ export default function HomeScreen() {
   }, [categories, progressMap]);
 
   const handleCategoryPress = (category: Category) => {
+    setInteractionTick((t) => t + 1);
     void playCategoryAudio(category.id);
     setTimeout(() => {
       router.push(`/category/${category.id}`);
@@ -78,27 +136,23 @@ export default function HomeScreen() {
           </View>
 
           {inlineHeader && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Hallo! Was entdecken wir heute?"
-              onPress={() => void playInstruction('greeting', 'instr:greeting')}
-              style={({ pressed }) => [
-                styles.greetingInline,
-                currentlyPlayingTag === 'instr:greeting' && styles.greetingActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.speakerCircle}>
-                <Ionicons name="volume-high" size={20} color={Colors.textOnColor} />
-              </View>
-              <Text style={styles.greetingText}>Hallo! Was entdecken wir heute?</Text>
-            </Pressable>
+            <View style={styles.mascotInlineWrap}>
+              <WortiMascot
+                mood={mascotMood}
+                size="sm"
+                speech={activeSpeech}
+                onPress={handleMascotPress}
+              />
+            </View>
           )}
 
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Elternbereich"
-            onPress={() => setGateVisible(true)}
+            onPress={() => {
+              setInteractionTick((t) => t + 1);
+              setGateVisible(true);
+            }}
             style={({ pressed }) => [styles.parentBtn, pressed && styles.pressed]}
           >
             <Ionicons name="settings-outline" size={22} color={Colors.textSecondary} />
@@ -106,21 +160,14 @@ export default function HomeScreen() {
         </View>
 
         {!inlineHeader && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Hallo! Was entdecken wir heute?"
-            onPress={() => void playInstruction('greeting', 'instr:greeting')}
-            style={({ pressed }) => [
-              styles.greetingBanner,
-              currentlyPlayingTag === 'instr:greeting' && styles.greetingActive,
-              pressed && styles.pressed,
-            ]}
-          >
-            <View style={styles.speakerCircle}>
-              <Ionicons name="volume-high" size={20} color={Colors.textOnColor} />
-            </View>
-            <Text style={styles.greetingText}>Hallo! Was entdecken wir heute?</Text>
-          </Pressable>
+          <View style={styles.mascotBannerWrap}>
+            <WortiMascot
+              mood={mascotMood}
+              size="sm"
+              speech={activeSpeech}
+              onPress={handleMascotPress}
+            />
+          </View>
         )}
       </View>
 
@@ -183,6 +230,28 @@ export default function HomeScreen() {
                 <Text style={styles.studioTitle}>Die Zahlen</Text>
                 <Text style={styles.studioSub} numberOfLines={2}>
                   0–20 • Mit Früchten zählen
+                </Text>
+              </View>
+              <Ionicons name="arrow-forward-circle" size={28} color="#FFFFFF" />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tage, Wochen und Monate lernen"
+              onPress={() => router.push('/calendar' as never)}
+              style={({ pressed }) => [
+                styles.studioCard,
+                { backgroundColor: Colors.green },
+                pressed && styles.pressed,
+              ]}
+            >
+              <View style={styles.studioBadgeCircle}>
+                <Ionicons name="calendar" size={24} color={Colors.green} />
+              </View>
+              <View style={styles.studioTextCol}>
+                <Text style={styles.studioTitle}>Tage &amp; Monate</Text>
+                <Text style={styles.studioSub} numberOfLines={2}>
+                  7 Tage • Wochen • 12 Monate
                 </Text>
               </View>
               <Ionicons name="arrow-forward-circle" size={28} color="#FFFFFF" />
@@ -264,49 +333,14 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.97 }],
     opacity: 0.9,
   },
-  greetingBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  mascotBannerWrap: {
     marginVertical: Spacing.xs,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    ...Shadows.card,
-  },
-  greetingInline: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    maxWidth: 420,
+  },
+  mascotInlineWrap: {
     flex: 1,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.pill,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    ...Shadows.card,
-  },
-  greetingActive: {
-    borderColor: Colors.blue,
-  },
-  speakerCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.blue,
+    maxWidth: 480,
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  greetingText: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.textPrimary,
   },
   listFlex: {
     flex: 1,
@@ -325,7 +359,7 @@ const styles = StyleSheet.create({
   },
   studioCard: {
     flex: 1,
-    minWidth: 250,
+    minWidth: 210,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

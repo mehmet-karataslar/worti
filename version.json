@@ -1,12 +1,12 @@
 {
-  "version": "1.0.2",
-  "versionCode": 3,
+  "version": "1.0.3",
+  "versionCode": 4,
   "apkUrl": "https://github.com/mehmet-karataslar/worti/releases/latest/download/worti-release.apk",
   "releaseDate": "2026-12-12",
   "notes": [
-    "Yeni Almanca Alfabe Stüdyosu (A–Z, Ä, Ö, Ü, ß): Kelime bağlantıları, otomatik tur ve parmakla çizim",
-    "Yeni Görsel Destekli Sayılar Modülü (0–20): Her sayının altında dokunarak sayılabilen gerçek meyve fotoğrafları",
-    "Oyun Dünyasına 3 yeni oyun: Früchte-Korb (Sepete Meyve Topla), Zähl mit! ve Buchstaben-Jagd",
-    "Ana ekranda ABC & 123 özel keşif kartları ve geliştirilmiş okul öncesi animasyonlar"
+    "Yeni Günler, Haftalar & Aylar Modülü (Tage, Wochen & Monate) ve etkileşimli Kalender-Spiel",
+    "Hivda için Almanca sesli arkadaş: karşılama, özlem mesajları, övgü ve tebrik cümleleri",
+    "Gerçek arka plan APK indiricisi: Ayarlar sayfasından veya uygulamadan çıkılsa bile indirme sürer",
+    "Ebeveyn ayarlarında Çocuk Profili düzenleme ve her ekranda canlı indirme durumu çubuğu"
   ]
 }

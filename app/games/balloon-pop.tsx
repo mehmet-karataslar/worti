@@ -24,6 +24,7 @@ import {
   getWordsByCategory,
 } from '../../src/core/content/repository';
 import { generateBalloonPopRound } from '../../src/features/games/gameEngine';
+import { getPraisePhrase, getTryAgainPhrase, normalizeChildName } from '../../src/features/companion';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { Colors, getArticleColor, Radii, Shadows, Spacing } from '../../src/theme';
@@ -31,7 +32,6 @@ import type { BalloonItem, BalloonPopRound, Word } from '../../src/types';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const SESSION_GOAL = 5;
-const POP_PRAISE = ['Juhu!', 'Super!', 'Toll!', 'Richtig!'] as const;
 
 interface FloatingBalloonProps {
   item: BalloonItem;
@@ -330,7 +330,8 @@ export default function BalloonPopScreen() {
         prev.some((w) => w.id === round.target.id) ? prev : [...prev, round.target],
       );
 
-      const praise = POP_PRAISE[Math.floor(Math.random() * POP_PRAISE.length)];
+      const childName = normalizeChildName(settings.childName);
+      const praise = getPraisePhrase(childName);
       const media = getWordMedia(round.target.id);
       const steps: PlayStep[] = [
         { kind: 'audio', source: getInstructionAudio('chime_success'), rate: 1.0 },
@@ -361,12 +362,13 @@ export default function BalloonPopScreen() {
         loggedWrongRef.current = true;
         void recordGameOutcome('balloon_pop', round.target.id, category ?? null, false);
       }
+      const retryText = getTryAgainPhrase(normalizeChildName(settings.childName));
       void playSteps(
         [
           { kind: 'audio', source: getInstructionAudio('chime_soft'), rate: 1.0 },
           {
             kind: 'speech',
-            text: formatGermanDisplay(round.target.german.fullName),
+            text: `${retryText} ${formatGermanDisplay(round.target.german.fullName)}`,
             fallbackAudio: getWordMedia(round.target.id).pronunciation,
           },
         ],
@@ -436,8 +438,8 @@ export default function BalloonPopScreen() {
               size="sm"
               speech={
                 solved
-                  ? `Super! ${formatGermanDisplay(round.target.german.fullName)}!`
-                  : `Wo ist ${round.target.german.fullName}?`
+                  ? `${getPraisePhrase(normalizeChildName(settings.childName))} ${formatGermanDisplay(round.target.german.fullName)}!`
+                  : `${normalizeChildName(settings.childName)}, wo ist ${round.target.german.fullName}?`
               }
               onPress={() => playPrompt(round.target)}
             />

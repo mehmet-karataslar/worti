@@ -14,4 +14,5 @@
 # Add any project specific keep options here:
 # Worti GitHub APK Auto-Updater
 -keep class com.worti.app.ApkUpdaterModule { *; }
+-keep class com.worti.app.ApkUpdaterModule$* { *; }
 -keep class com.worti.app.ApkUpdaterPackage { *; }

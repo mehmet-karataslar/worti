@@ -21,6 +21,7 @@ import {
   getWordsWithAltImage,
 } from '../../src/core/content/repository';
 import { generateMatchPhotosRound } from '../../src/features/games/gameEngine';
+import { getPraisePhrase, normalizeChildName } from '../../src/features/companion';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { Colors, Radii, Shadows, Spacing } from '../../src/theme';
@@ -138,13 +139,14 @@ export default function MatchPhotosScreen() {
         setRoundsWon(nextRoundsWon);
       }
 
+      const praise = getPraisePhrase(normalizeChildName(settings.childName));
       void playSteps(
         allDone
           ? [
               { kind: 'audio', source: getInstructionAudio('chime_success'), rate: 1.0 },
               {
                 kind: 'speech',
-                text: `${formatGermanDisplay(card.word.german.fullName)}. Toll gemacht!`,
+                text: `${formatGermanDisplay(card.word.german.fullName)}. ${praise}`,
                 fallbackAudio: getWordMedia(card.word.id).pronunciation,
               },
             ]
@@ -210,13 +212,14 @@ export default function MatchPhotosScreen() {
     layout.gridGap * (cols - 1) +
     layout.horizontalPadding * 2;
 
+  const childName = normalizeChildName(settings.childName);
   const mascotSpeech = allMatched
-    ? 'Toll gemacht! Alle Paare!'
+    ? `${getPraisePhrase(childName)} Alle Paare!`
     : lastMatchedWord
-      ? `Super! ${formatGermanDisplay(lastMatchedWord.german.fullName)}!`
+      ? `Super, ${childName}! ${formatGermanDisplay(lastMatchedWord.german.fullName)}!`
       : memoryHidden
-        ? 'Drehe zwei Zauberkarten um!'
-        : 'Finde zwei gleiche Fotos!';
+        ? `${childName}, drehe zwei Zauberkarten um!`
+        : `${childName}, finde zwei gleiche Fotos!`;
 
   return (
     <PlaygroundBackdrop variant="meadow">

@@ -12,6 +12,8 @@ import {
   View,
 } from 'react-native';
 import { formatGermanDisplay, getWordMedia } from '../../core/content/repository';
+import { getSessionCelebration, normalizeChildName } from '../../features/companion';
+import { useAppStore } from '../../stores/useAppStore';
 import { Colors, getArticleColor, Radii, Shadows, Spacing } from '../../theme';
 import type { Word } from '../../types';
 import { CelebrationBurst } from './CelebrationBurst';
@@ -32,7 +34,7 @@ interface SessionRewardModalProps {
 
 export function SessionRewardModal({
   visible,
-  title = 'Super gemacht!',
+  title,
   subtitle = 'Tippe auf ein Bild, um das Wort nochmal zu hören:',
   accentColor,
   starsEarned,
@@ -42,17 +44,41 @@ export function SessionRewardModal({
   onBackToHub,
 }: SessionRewardModalProps) {
   const scaleAnim = useRef(new Animated.Value(0.85)).current;
+  const wasVisibleRef = useRef(false);
+  const childName = normalizeChildName(useAppStore((s) => s.settings.childName));
+  const speakCompanionLine = useAppStore((s) => s.speakCompanionLine);
+
+  const [celebration, setCelebration] = React.useState(() => getSessionCelebration(childName));
 
   useEffect(() => {
-    if (!visible) return;
-    scaleAnim.setValue(0.82);
-    Animated.spring(scaleAnim, {
-      toValue: 1,
-      friction: 5,
-      tension: 120,
-      useNativeDriver: USE_NATIVE_DRIVER,
-    }).start();
-  }, [visible, scaleAnim]);
+    if (visible && !wasVisibleRef.current) {
+      wasVisibleRef.current = true;
+      const next = getSessionCelebration(childName);
+      setCelebration(next);
+
+      scaleAnim.setValue(0.82);
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 5,
+        tension: 120,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }).start();
+
+      const timer = setTimeout(() => {
+        void speakCompanionLine(next.spoken, 'session-celebrate');
+      }, 250);
+      return () => clearTimeout(timer);
+    }
+    if (!visible) {
+      wasVisibleRef.current = false;
+    }
+  }, [visible, childName, scaleAnim, speakCompanionLine]);
+
+  const resolvedTitle = title
+    ? title.toLowerCase().includes(childName.toLowerCase())
+      ? title
+      : `${title.replace(/!+$/, '')}, ${childName}!`
+    : celebration.title;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onBackToHub}>
@@ -64,7 +90,7 @@ export function SessionRewardModal({
             <Ionicons name="trophy" size={46} color={Colors.orange} />
           </View>
 
-          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.title}>{resolvedTitle}</Text>
 
           <View style={styles.starsRow}>
             {Array.from({ length: Math.max(1, starsEarned) }).map((_, idx) => (

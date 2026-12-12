@@ -16,6 +16,7 @@ import {
   getInstructionAudio,
   getWordMedia,
 } from '../../src/core/content/repository';
+import { getPraisePhrase, normalizeChildName } from '../../src/features/companion';
 import {
   GERMAN_ALPHABET,
   getAlphabetWordsForLetter,
@@ -41,6 +42,7 @@ export default function AlphabetStudioScreen() {
   const playSteps = useAppStore((s) => s.playSteps);
   const playWordPronunciation = useAppStore((s) => s.playWordPronunciation);
   const stopAudio = useAppStore((s) => s.stopAudio);
+  const childName = normalizeChildName(settings.childName);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [tab, setTab] = useState<'discover' | 'trace'>('discover');
@@ -98,13 +100,18 @@ export default function AlphabetStudioScreen() {
       setActiveIndex((prev) => {
         if (prev + 1 >= GERMAN_ALPHABET.length) {
           setIsAutoPlaying(false);
+          setMascotMood('celebrate');
+          void playSteps(
+            [{ kind: 'speech', text: `${getPraisePhrase(childName)} Das war das ganze Alphabet!` }],
+            'alpha-tour-done',
+          );
           return prev;
         }
         return prev + 1;
       });
     }, 2600);
     return () => clearInterval(timer);
-  }, [isAutoPlaying]);
+  }, [isAutoPlaying, childName, playSteps]);
 
   const selectIndex = (idx: number) => {
     setIsAutoPlaying(false);
@@ -114,8 +121,8 @@ export default function AlphabetStudioScreen() {
 
   const leadWord = matchingWords[0];
   const speechPrompt = leadWord
-    ? `${activeEntry.letter} wie ${formatGermanDisplay(leadWord.german.fullName)}!`
-    : `${activeEntry.letter} wie ${activeEntry.fallbackExample?.german ?? activeEntry.speakName}!`;
+    ? `${childName}, ${activeEntry.letter} wie ${formatGermanDisplay(leadWord.german.fullName)}!`
+    : `${childName}, ${activeEntry.letter} wie ${activeEntry.fallbackExample?.german ?? activeEntry.speakName}!`;
 
   const tileSize = layout.isMobile
     ? Math.max(46, Math.floor((layout.effectiveContentWidth - 8 * 4) / 5))
@@ -354,7 +361,7 @@ export default function AlphabetStudioScreen() {
                       { kind: 'audio', source: getInstructionAudio('chime_success'), rate: 1.0 },
                       {
                         kind: 'speech',
-                        text: `Super! Das ist das ${activeEntry.speakName}!`,
+                        text: `${getPraisePhrase(childName)} Das ist das ${activeEntry.speakName}!`,
                       },
                     ],
                     `alpha-trace:${activeEntry.letter}`,

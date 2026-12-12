@@ -15,6 +15,7 @@ import {
   type MascotMood,
 } from '../../src/components/games';
 import { getInstructionAudio, getWordById, getWordMedia } from '../../src/core/content/repository';
+import { getPraisePhrase, normalizeChildName } from '../../src/features/companion';
 import {
   GERMAN_NUMBERS,
   formatCountPhrase,
@@ -37,6 +38,7 @@ export default function FruitBasketGameScreen() {
   const recordGameOutcome = useAppStore((s) => s.recordGameOutcome);
   const stopAudio = useAppStore((s) => s.stopAudio);
 
+  const childName = normalizeChildName(settings.childName);
   const maxTarget = settings.gameChoices === 2 ? 5 : settings.gameChoices === 3 ? 7 : 10;
 
   const [recentValues, setRecentValues] = useState<number[]>([]);
@@ -56,11 +58,11 @@ export default function FruitBasketGameScreen() {
   const speakGoal = useCallback(
     (r: CountGameRound) => {
       void playSteps(
-        [{ kind: 'speech', text: `Ich möchte ${formatCountPhrase(r.target.value, r.item)}!` }],
+        [{ kind: 'speech', text: `${childName}, ich möchte ${formatCountPhrase(r.target.value, r.item)}!` }],
         `basket-goal:${r.target.value}:${r.item.id}`,
       );
     },
-    [playSteps],
+    [childName, playSteps],
   );
 
   useEffect(() => {
@@ -121,13 +123,14 @@ export default function FruitBasketGameScreen() {
         );
       }
 
+      const praise = getPraisePhrase(childName);
       void playSteps(
         [
           { kind: 'speech', text: `${stepWord}!` },
           { kind: 'audio', source: getInstructionAudio('chime_success'), rate: 1.0 },
           {
             kind: 'speech',
-            text: `Super! ${formatCountPhrase(round.target.value, round.item)}!`,
+            text: `${praise} ${formatCountPhrase(round.target.value, round.item)}!`,
           },
         ],
         `basket-win:${round.target.value}`,
@@ -179,8 +182,8 @@ export default function FruitBasketGameScreen() {
               size="sm"
               speech={
                 solved
-                  ? `Danke! ${formatCountPhrase(round.target.value, round.item)}!`
-                  : `Ich möchte ${formatCountPhrase(round.target.value, round.item)}!`
+                  ? `Danke, ${childName}! ${formatCountPhrase(round.target.value, round.item)}!`
+                  : `${childName}, ich möchte ${formatCountPhrase(round.target.value, round.item)}!`
               }
               onPress={() => speakGoal(round)}
             />

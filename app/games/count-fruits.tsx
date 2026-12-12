@@ -15,6 +15,7 @@ import {
   type MascotMood,
 } from '../../src/components/games';
 import { getInstructionAudio, getWordById, getWordMedia } from '../../src/core/content/repository';
+import { getPraisePhrase, getTryAgainPhrase, normalizeChildName } from '../../src/features/companion';
 import {
   GERMAN_NUMBERS,
   formatCountPhrase,
@@ -38,6 +39,7 @@ export default function CountFruitsGameScreen() {
   const recordGameOutcome = useAppStore((s) => s.recordGameOutcome);
   const stopAudio = useAppStore((s) => s.stopAudio);
 
+  const childName = normalizeChildName(settings.childName);
   const maxNumber = settings.gameChoices === 2 ? 6 : 10;
 
   const [recentValues, setRecentValues] = useState<number[]>([]);
@@ -59,11 +61,11 @@ export default function CountFruitsGameScreen() {
   const speakPrompt = useCallback(
     (r: CountGameRound) => {
       void playSteps(
-        [{ kind: 'speech', text: `Wie viele ${r.item.plural} siehst du?` }],
+        [{ kind: 'speech', text: `${childName}, wie viele ${r.item.plural} siehst du?` }],
         `count-prompt:${r.target.value}:${r.item.id}`,
       );
     },
-    [playSteps],
+    [childName, playSteps],
   );
 
   useEffect(() => {
@@ -132,12 +134,13 @@ export default function CountFruitsGameScreen() {
         );
       }
 
+      const praise = getPraisePhrase(childName);
       void playSteps(
         [
           { kind: 'audio', source: getInstructionAudio('chime_success'), rate: 1.0 },
           {
             kind: 'speech',
-            text: `Richtig! ${formatCountPhrase(round.target.value, round.item)}!`,
+            text: `${praise} ${formatCountPhrase(round.target.value, round.item)}!`,
           },
         ],
         `count-win:${round.target.value}`,
@@ -158,10 +161,11 @@ export default function CountFruitsGameScreen() {
         loggedWrongRef.current = true;
         void recordGameOutcome('count_fruits', round.item.wordId, 'fruit', false);
       }
+      const retry = getTryAgainPhrase(childName);
       void playSteps(
         [
           { kind: 'audio', source: getInstructionAudio('chime_soft'), rate: 1.0 },
-          { kind: 'speech', text: `Das ist ${choice.german}. Zähl nochmal!` },
+          { kind: 'speech', text: `Das ist ${choice.german}. ${retry}` },
         ],
         `count-miss:${choice.value}`,
       );
@@ -196,8 +200,8 @@ export default function CountFruitsGameScreen() {
               size="sm"
               speech={
                 solved
-                  ? `Super! ${formatCountPhrase(round.target.value, round.item)}!`
-                  : `Wie viele ${round.item.plural} siehst du?`
+                  ? `${getPraisePhrase(childName)} ${formatCountPhrase(round.target.value, round.item)}!`
+                  : `${childName}, wie viele ${round.item.plural} siehst du?`
               }
               onPress={() => speakPrompt(round)}
             />

@@ -24,13 +24,13 @@ import {
   getWordsByCategory,
 } from '../../src/core/content/repository';
 import { generateListenAndFindRound } from '../../src/features/games/gameEngine';
+import { getPraisePhrase, getTryAgainPhrase, normalizeChildName } from '../../src/features/companion';
 import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../../src/stores/useAppStore';
 import { Colors, Radii, Spacing } from '../../src/theme';
 import type { ListenAndFindRound, Word } from '../../src/types';
 
 const SESSION_GOAL = 5;
-const BRAVO_SCRIPTS = ['Super!', 'Richtig!', 'Toll gemacht!', 'Bravo!'] as const;
 
 export default function ListenAndFindScreen() {
   const { category } = useLocalSearchParams<{ category?: string }>();
@@ -140,7 +140,7 @@ export default function ListenAndFindScreen() {
         prev.some((w) => w.id === round.target.id) ? prev : [...prev, round.target],
       );
 
-      const bravo = BRAVO_SCRIPTS[Math.floor(Math.random() * BRAVO_SCRIPTS.length)];
+      const bravo = getPraisePhrase(normalizeChildName(settings.childName));
       const media = getWordMedia(round.target.id);
       const steps: PlayStep[] = [
         { kind: 'audio', source: getInstructionAudio('chime_success'), rate: 1.0 },
@@ -171,12 +171,13 @@ export default function ListenAndFindScreen() {
         loggedWrongRef.current = true;
         void recordGameOutcome('listen_find', round.target.id, category ?? null, false);
       }
+      const retry = getTryAgainPhrase(normalizeChildName(settings.childName));
       void playSteps(
         [
           { kind: 'audio', source: getInstructionAudio('chime_soft'), rate: 1.0 },
           {
             kind: 'speech',
-            text: formatGermanDisplay(round.target.german.fullName),
+            text: `${retry} ${formatGermanDisplay(round.target.german.fullName)}`,
             fallbackAudio: getWordMedia(round.target.id).pronunciation,
           },
         ],
@@ -219,8 +220,8 @@ export default function ListenAndFindScreen() {
               size="sm"
               speech={
                 solved
-                  ? `Richtig! ${formatGermanDisplay(round.target.german.fullName)}!`
-                  : `Findest du ${questionTarget}?`
+                  ? `${getPraisePhrase(normalizeChildName(settings.childName))} ${formatGermanDisplay(round.target.german.fullName)}!`
+                  : `${normalizeChildName(settings.childName)}, findest du ${questionTarget}?`
               }
               onPress={() => playPrompt(round.target)}
             />

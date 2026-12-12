@@ -19,4 +19,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   audioSpeed: 1.0,
   gameChoices: 4,
   speechEngine: 'device',
+  childName: 'Hivda',
 };
