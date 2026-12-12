@@ -143,6 +143,9 @@ class NativeWortiDatabase implements IWortiDatabase {
         listen_find: { total: 0, correct: 0 },
         guess_sound: { total: 0, correct: 0 },
         match_photos: { total: 0, correct: 0 },
+        fruit_basket: { total: 0, correct: 0 },
+        count_fruits: { total: 0, correct: 0 },
+        letter_hunt: { total: 0, correct: 0 },
       },
     };
 

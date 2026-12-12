@@ -31,7 +31,10 @@ type AdventureRoute =
   | '/games/word-adventure'
   | '/games/guess-the-sound'
   | '/games/match-photos'
-  | '/games/listen-and-find';
+  | '/games/listen-and-find'
+  | '/games/fruit-basket'
+  | '/games/count-fruits'
+  | '/games/letter-hunt';
 
 export default function GamesHubScreen() {
   const { category: initialCat } = useLocalSearchParams<{ category?: string }>();
@@ -112,6 +115,9 @@ export default function GamesHubScreen() {
       '/games/word-adventure',
       '/games/guess-the-sound',
       '/games/match-photos',
+      '/games/fruit-basket',
+      '/games/count-fruits',
+      '/games/letter-hunt',
     ];
     const picked = worlds[Math.floor(Math.random() * worlds.length)];
     launchGame(picked);
@@ -398,6 +404,79 @@ export default function GamesHubScreen() {
                       <Text style={styles.worldMeta}>{w.meta}</Text>
                     </View>
                     <Ionicons name="play-circle" size={40} color="#FFFFFF" />
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+
+            {/* ABC & 123 Learning Mini-Games */}
+            <Text
+              style={[
+                styles.sectionLabel,
+                { paddingHorizontal: layout.horizontalPadding, marginTop: Spacing.md },
+              ]}
+            >
+              ABC & 123 Lernspiele
+            </Text>
+            <View
+              style={[
+                styles.abcGamesRow,
+                { paddingHorizontal: layout.horizontalPadding },
+              ]}
+            >
+              {[
+                {
+                  key: 'basket',
+                  path: '/games/fruit-basket' as const,
+                  color: Colors.pink,
+                  icon: 'basket' as const,
+                  title: 'Früchte-Korb',
+                  desc: 'Sammle genau so viele Früchte!',
+                  stars: gameStats.byGame.fruit_basket?.correct ?? 0,
+                },
+                {
+                  key: 'count',
+                  path: '/games/count-fruits' as const,
+                  color: Colors.orange,
+                  icon: 'calculator' as const,
+                  title: 'Zähl mit!',
+                  desc: 'Wie viele Früchte siehst du?',
+                  stars: gameStats.byGame.count_fruits?.correct ?? 0,
+                },
+                {
+                  key: 'letter',
+                  path: '/games/letter-hunt' as const,
+                  color: Colors.purple,
+                  icon: 'text' as const,
+                  title: 'Buchstaben-Jagd',
+                  desc: 'Finde den passenden Anfangsbuchstaben!',
+                  stars: gameStats.byGame.letter_hunt?.correct ?? 0,
+                },
+              ].map((item) => (
+                <Pressable
+                  key={item.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.title} starten`}
+                  onPress={() => launchGame(item.path)}
+                  style={({ pressed }) => [
+                    styles.abcGameCard,
+                    { backgroundColor: item.color },
+                    twoByTwo && styles.abcGameCardWide,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.abcIconBox}>
+                    <Ionicons name={item.icon} size={24} color={item.color} />
+                  </View>
+                  <View style={styles.abcInfo}>
+                    <Text style={styles.abcTitle}>{item.title}</Text>
+                    <Text style={styles.abcDesc} numberOfLines={2}>
+                      {item.desc}
+                    </Text>
+                  </View>
+                  <View style={styles.worldStarPill}>
+                    <Ionicons name="star" size={12} color={Colors.orange} />
+                    <Text style={styles.worldStarText}>{item.stars}</Text>
                   </View>
                 </Pressable>
               ))}
@@ -710,6 +789,49 @@ const styles = StyleSheet.create({
   classicWrap: {
     paddingTop: Spacing.md,
     paddingBottom: 112,
+  },
+  abcGamesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 6,
+  },
+  abcGameCard: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: Radii.lg,
+    padding: 13,
+    borderWidth: 2.5,
+    borderColor: '#FFFFFF',
+    ...Shadows.card,
+  },
+  abcGameCardWide: {
+    flex: 1,
+    minWidth: 250,
+  },
+  abcIconBox: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  abcInfo: {
+    flex: 1,
+  },
+  abcTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  abcDesc: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.93)',
+    marginTop: 2,
   },
   classicPill: {
     flexDirection: 'row',

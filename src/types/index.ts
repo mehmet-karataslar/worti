@@ -70,7 +70,10 @@ export type GameType =
   | 'word_adventure'
   | 'listen_find'
   | 'guess_sound'
-  | 'match_photos';
+  | 'match_photos'
+  | 'fruit_basket'
+  | 'count_fruits'
+  | 'letter_hunt';
 
 export interface GameStatsSummary {
   totalRounds: number;

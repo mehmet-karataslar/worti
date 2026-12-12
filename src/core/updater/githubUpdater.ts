@@ -1,16 +1,16 @@
 import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 
-export const APP_VERSION = '1.0.1';
+export const APP_VERSION = '1.0.2';
 export const GITHUB_OWNER = 'mehmet-karataslar';
 export const GITHUB_REPO = 'worti';
 export const GITHUB_RELEASES_LATEST_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 export const GITHUB_VERSION_JSON_URL = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/version.json`;
 
 export const CURRENT_RELEASE_NOTES: string[] = [
-  'Worti Spielwelt: Canlı baykuş maskotu Worti ve hareketli masal sahnesi',
-  'Yeni Ballon-Pop! oyunu ve tüm oyunlarda kırpmasız tam fotoğraf çerçevesi',
-  'Zauber-Kiste sürpriz kutusu, Geräusche-Konzert ekolayzır sahnesi ve 3D dönen Foto-Memory',
-  'Tam ekran 3B kaydırmalı kart destesi ve GitHub otomatik APK güncelleme',
+  'Yeni Almanca Alfabe Stüdyosu (A–Z, Ä, Ö, Ü, ß): Kelime bağlantıları, otomatik tur ve parmakla çizim',
+  'Yeni Görsel Destekli Sayılar Modülü (0–20): Her sayının altında dokunarak sayılabilen gerçek meyve fotoğrafları',
+  'Oyun Dünyasına 3 yeni oyun: Früchte-Korb (Sepete Meyve Topla), Zähl mit! ve Buchstaben-Jagd',
+  'Ana ekranda ABC & 123 özel keşif kartları ve geliştirilmiş okul öncesi animasyonlar',
 ];
 
 export type UpdateStatus = 'up_to_date' | 'update_available';

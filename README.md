@@ -7,7 +7,7 @@
 **3–5 yaş çocuklar için %100 çevrimdışı, reklamsız, gerçek fotoğraflı ve çift sesli Almanca görsel ansiklopedi & oyun dünyası**
 
 <p>
-  <img src="https://img.shields.io/badge/Sürüm-v1.0.1-A68BD0?style=for-the-badge" alt="Sürüm v1.0.1" />
+  <img src="https://img.shields.io/badge/Sürüm-v1.0.2-A68BD0?style=for-the-badge" alt="Sürüm v1.0.2" />
   <img src="https://img.shields.io/badge/Expo-SDK_58-5197D5?style=for-the-badge&logo=expo&logoColor=white" alt="Expo SDK 58" />
   <img src="https://img.shields.io/badge/React_Native-0.88-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React Native 0.88" />
   <img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -59,6 +59,16 @@ Küçük çocuklar için tasarlanan **Worti**, karmaşık menüler, reklamlar, i
       <b>Ayarlar</b> sayfasındaki tek bir buton ile GitHub Releases üzerinden yeni sürüm kontrolü yapılır, sürüm notları gösterilir, APK arka planda indirilir ve doğrudan telefon kurulumu başlatılır.
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔤 Almanca Alfabe Stüdyosu (A–Z + Ä, Ö, Ü, ß)</h3>
+      30 Alman harfinin her biri kendi örnek kelime fotoğraflarıyla sunulur. Çocuklar <b>Alle A–Z</b> otomatik turunu izleyebilir ve renkli <b>Schreiben</b> çizim tahtasında parmaklarıyla harfleri çizebilir.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🍓 Görsel Destekli Sayılar (0–20)</h3>
+      Örneğin <b>2</b> altında 2 elma, <b>5</b> altında 5 çilek çıkar! Çocuklar meyvelere tek tek dokundukça meyveler zıplar, numaralanır ve Almanca sesli sayılır (11–20 arası 10'luk grup gösterimiyle).
+    </td>
+  </tr>
 </table>
 
 ---
@@ -74,6 +84,9 @@ Küçük çocuklar için tasarlanan **Worti**, karmaşık menüler, reklamlar, i
 | 🎵 **Geräusche-Konzert** | Müzik Sahnesi | Canlı ekolayzır sahnesinde gerçek hayvan veya nesne sesini dinle, doğru fotoğrafı bul (istediğinde **Tipp** al). |
 | 🃏 **Foto-Memory** | Çayır & Kartlar | **Offen (3–4 yaş)** açık eşleştirme veya **Versteckt (4–5 yaş)** 3 boyutlu dönen kapalı kartlarla hafıza oyunu. |
 | 👂 **Hör zu & finde** | Klasik | Almanca seslendirmeyi dinleyip doğru görseli bulmaya odaklı hızlı pratik modu + **Überraschungs-Spiel!** tek tık rastgele başlatıcı. |
+| 🧺 **Früchte-Korb** | Meyve Sepeti | Worti'nin istediği sayıda meyveyi (ör. *drei Erdbeeren*) Almanca sayarak sepete toplama oyunu. |
+| 🔢 **Zähl mit!** | Sayı Avı | Ekrandaki meyvelere dokunup sayarak doğru Almanca rakamı bulma oyunu. |
+| 🔎 **Buchstaben-Jagd** | Harf Avı | Harften gerçek fotoğrafa ve fotoğraftan baş harfe çift yönlü Almanca alfabe eşleştirme oyunu. |
 
 > 💡 **Çocuk Dostu Tasarım:** Yanlış seçimlerde sert kırmızı çarpı yerine hafif sallanma efekti uygulanır; 2 denemeden sonra doğru kart altın ışıkla parlayarak çocuğun mutlaka başarmasını sağlar. Oturum sonunda öğrenilen kelimeler dokunulup tekrar dinlenebilen **çıkartma kartları** olarak ödül ekranında listelenir.
 

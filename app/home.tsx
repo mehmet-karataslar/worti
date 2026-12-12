@@ -142,6 +142,53 @@ export default function HomeScreen() {
           layout.categoryColumns > 1 ? { gap: layout.gridGap } : undefined
         }
         showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View style={styles.studioRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Das Alphabet lernen"
+              onPress={() => router.push('/alphabet' as never)}
+              style={({ pressed }) => [
+                styles.studioCard,
+                { backgroundColor: Colors.purple },
+                pressed && styles.pressed,
+              ]}
+            >
+              <View style={styles.studioBadgeCircle}>
+                <Text style={[styles.studioBadgeText, { color: Colors.purple }]}>ABC</Text>
+              </View>
+              <View style={styles.studioTextCol}>
+                <Text style={styles.studioTitle}>Das Alphabet</Text>
+                <Text style={styles.studioSub} numberOfLines={2}>
+                  30 Buchstaben • Hören & Schreiben
+                </Text>
+              </View>
+              <Ionicons name="arrow-forward-circle" size={28} color="#FFFFFF" />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Die Zahlen mit Früchten lernen"
+              onPress={() => router.push('/numbers' as never)}
+              style={({ pressed }) => [
+                styles.studioCard,
+                { backgroundColor: Colors.orange },
+                pressed && styles.pressed,
+              ]}
+            >
+              <View style={styles.studioBadgeCircle}>
+                <Text style={[styles.studioBadgeText, { color: Colors.orange }]}>123</Text>
+              </View>
+              <View style={styles.studioTextCol}>
+                <Text style={styles.studioTitle}>Die Zahlen</Text>
+                <Text style={styles.studioSub} numberOfLines={2}>
+                  0–20 • Mit Früchten zählen
+                </Text>
+              </View>
+              <Ionicons name="arrow-forward-circle" size={28} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        }
         renderItem={({ item }) => (
           <CategoryCard
             category={item}
@@ -269,5 +316,50 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingTop: Spacing.xs,
     paddingBottom: Spacing.xl,
+  },
+  studioRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  studioCard: {
+    flex: 1,
+    minWidth: 250,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: Radii.xl,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderWidth: 2.5,
+    borderColor: '#FFFFFF',
+    ...Shadows.card,
+  },
+  studioBadgeCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studioBadgeText: {
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  studioTextCol: {
+    flex: 1,
+  },
+  studioTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  studioSub: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.92)',
+    marginTop: 2,
   },
 });
