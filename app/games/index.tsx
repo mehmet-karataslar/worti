@@ -36,7 +36,10 @@ type AdventureRoute =
   | '/games/fruit-basket'
   | '/games/count-fruits'
   | '/games/letter-hunt'
-  | '/games/calendar-quiz';
+  | '/games/calendar-quiz'
+  | '/games/color-match'
+  | '/games/shadow-match'
+  | '/games/photo-puzzle';
 
 export default function GamesHubScreen() {
   const { category: initialCat } = useLocalSearchParams<{ category?: string }>();
@@ -125,6 +128,9 @@ export default function GamesHubScreen() {
       '/games/count-fruits',
       '/games/letter-hunt',
       '/games/calendar-quiz',
+      '/games/color-match',
+      '/games/shadow-match',
+      '/games/photo-puzzle',
     ];
     const picked = worlds[Math.floor(Math.random() * worlds.length)];
     launchGame(picked);
@@ -425,7 +431,7 @@ export default function GamesHubScreen() {
                 { paddingHorizontal: layout.horizontalPadding, marginTop: Spacing.md },
               ]}
             >
-              ABC, 123 &amp; Kalender Lernspiele
+              Lernspiele: ABC, 123, Farben &amp; Puzzle
             </Text>
             <View
               style={[
@@ -469,6 +475,33 @@ export default function GamesHubScreen() {
                   title: 'Kalender-Spiel',
                   desc: 'Finde Wochentage & Monate auf Deutsch!',
                   stars: gameStats.byGame.calendar_quiz?.correct ?? 0,
+                },
+                {
+                  key: 'colors',
+                  path: '/games/color-match' as const,
+                  color: Colors.pink,
+                  icon: 'color-palette' as const,
+                  title: 'Farben-Blumen',
+                  desc: 'Bring den Schmetterling zur richtigen Blume!',
+                  stars: gameStats.byGame.color_match?.correct ?? 0,
+                },
+                {
+                  key: 'shadow',
+                  path: '/games/shadow-match' as const,
+                  color: Colors.blue,
+                  icon: 'moon' as const,
+                  title: 'Schatten-Rätsel',
+                  desc: 'Wer versteckt sich im Schatten?',
+                  stars: gameStats.byGame.shadow_match?.correct ?? 0,
+                },
+                {
+                  key: 'puzzle',
+                  path: '/games/photo-puzzle' as const,
+                  color: Colors.purple,
+                  icon: 'extension-puzzle' as const,
+                  title: 'Foto-Puzzle',
+                  desc: 'Setz das Foto wieder zusammen!',
+                  stars: gameStats.byGame.photo_puzzle?.correct ?? 0,
                 },
               ].map((item) => (
                 <Pressable

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Radii, Shadows, Spacing } from '../theme';
 
-export type NavTab = 'discover' | 'games' | 'favorites';
+export type NavTab = 'discover' | 'games' | 'atelier' | 'favorites';
 
 interface BottomNavBarProps {
   activeTab: NavTab;
@@ -14,17 +14,17 @@ interface BottomNavBarProps {
 const TABS: Array<{
   key: NavTab;
   label: string;
-  route: '/home' | '/games' | '/favorites';
+  route: '/home' | '/games' | '/atelier' | '/favorites';
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;
   color: string;
 }> = [
   {
     key: 'discover',
-    label: 'Entdecken',
+    label: 'Welt',
     route: '/home',
-    icon: 'compass-outline',
-    activeIcon: 'compass',
+    icon: 'map-outline',
+    activeIcon: 'map',
     color: Colors.blue,
   },
   {
@@ -34,6 +34,14 @@ const TABS: Array<{
     icon: 'game-controller-outline',
     activeIcon: 'game-controller',
     color: Colors.orange,
+  },
+  {
+    key: 'atelier',
+    label: 'Malen',
+    route: '/atelier',
+    icon: 'brush-outline',
+    activeIcon: 'brush',
+    color: Colors.purple,
   },
   {
     key: 'favorites',
@@ -62,7 +70,7 @@ export function BottomNavBar({ activeTab }: BottomNavBarProps) {
               accessibilityLabel={tab.label}
               onPress={() => {
                 if (!isActive) {
-                  router.replace(tab.route);
+                  router.replace(tab.route as never);
                 }
               }}
               style={({ pressed }) => [
@@ -73,8 +81,8 @@ export function BottomNavBar({ activeTab }: BottomNavBarProps) {
             >
               <Ionicons
                 name={isActive ? tab.activeIcon : tab.icon}
-                size={22}
-                color={isActive ? Colors.textOnColor : Colors.textSecondary}
+                size={28}
+                color={isActive ? Colors.textOnColor : tab.color}
               />
               <Text
                 style={[
@@ -107,23 +115,23 @@ const styles = StyleSheet.create({
     padding: 5,
     gap: 6,
     width: '100%',
-    maxWidth: 520,
+    maxWidth: 560,
     alignSelf: 'center',
     ...Shadows.card,
   },
   tabButton: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 58,
     borderRadius: Radii.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 7,
-    paddingHorizontal: 8,
+    gap: 1,
+    paddingHorizontal: 4,
+    paddingVertical: 5,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
     letterSpacing: 0.2,
   },
   pressed: {

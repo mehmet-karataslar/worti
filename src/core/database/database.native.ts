@@ -1,5 +1,12 @@
 import * as SQLite from 'expo-sqlite';
-import type { AppSettings, GameStatsSummary, GameType, WordProgress } from '../../types';
+import { createEmptyGameStats } from '../../types';
+import type {
+  AppSettings,
+  GameStatsSummary,
+  GameType,
+  StoredArtwork,
+  WordProgress,
+} from '../../types';
 import { WORTI_DB_SCHEMA } from './schema';
 import { DEFAULT_SETTINGS, type IWortiDatabase } from './types';
 
@@ -134,21 +141,7 @@ class NativeWortiDatabase implements IWortiDatabase {
       'SELECT game_type, COUNT(*) as total, SUM(correct) as correct FROM game_results GROUP BY game_type',
     );
 
-    const summary: GameStatsSummary = {
-      totalRounds: 0,
-      correctRounds: 0,
-      byGame: {
-        balloon_pop: { total: 0, correct: 0 },
-        word_adventure: { total: 0, correct: 0 },
-        listen_find: { total: 0, correct: 0 },
-        guess_sound: { total: 0, correct: 0 },
-        match_photos: { total: 0, correct: 0 },
-        fruit_basket: { total: 0, correct: 0 },
-        count_fruits: { total: 0, correct: 0 },
-        letter_hunt: { total: 0, correct: 0 },
-        calendar_quiz: { total: 0, correct: 0 },
-      },
-    };
+    const summary: GameStatsSummary = createEmptyGameStats();
 
     for (const r of rows) {
       const total = Number(r.total || 0);
@@ -186,6 +179,41 @@ class NativeWortiDatabase implements IWortiDatabase {
   async resetAllProgress(): Promise<void> {
     const db = await this.ensureDb();
     await db.execAsync('DELETE FROM favorites; DELETE FROM word_progress; DELETE FROM game_results;');
+  }
+
+  async listArtworks(): Promise<StoredArtwork[]> {
+    const db = await this.ensureDb();
+    const rows = await db.getAllAsync<{
+      id: string;
+      template_id: string;
+      data: string;
+      created_at: number;
+      updated_at: number;
+    }>('SELECT * FROM artworks ORDER BY updated_at DESC');
+    return rows.map((r) => ({
+      id: r.id,
+      templateId: r.template_id,
+      data: r.data,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
+  }
+
+  async saveArtwork(artwork: StoredArtwork): Promise<void> {
+    const db = await this.ensureDb();
+    await db.runAsync(
+      `INSERT INTO artworks (id, template_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         template_id = excluded.template_id,
+         data = excluded.data,
+         updated_at = excluded.updated_at`,
+      [artwork.id, artwork.templateId, artwork.data, artwork.createdAt, artwork.updatedAt],
+    );
+  }
+
+  async deleteArtwork(id: string): Promise<void> {
+    const db = await this.ensureDb();
+    await db.runAsync('DELETE FROM artworks WHERE id = ?', [id]);
   }
 }
 

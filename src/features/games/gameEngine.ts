@@ -253,3 +253,75 @@ export function generateBalloonPopRound(
     balloons,
   };
 }
+
+// ───────────── Generic picture rounds (colour match, shadow match) ─────────────
+
+export interface PickRound<T> {
+  target: T;
+  choices: T[];
+}
+
+/**
+ * One "find the right one" round over any kind of item: a target that was not
+ * shown recently plus random distractors, shuffled.
+ */
+export function generatePickRound<T extends { id: string }>(
+  pool: readonly T[],
+  choiceCount = 3,
+  recentIds: readonly string[] = [],
+  rng: RngFn = Math.random,
+): PickRound<T> | null {
+  if (pool.length < 2) return null;
+  const count = Math.max(2, Math.min(choiceCount, pool.length));
+  const recent = new Set(recentIds);
+  const fresh = pool.filter((item) => !recent.has(item.id));
+  const candidates = fresh.length > 0 ? fresh : pool;
+  const target = candidates[Math.floor(rng() * candidates.length)];
+  const distractors = shuffleArray(
+    pool.filter((item) => item.id !== target.id),
+    rng,
+  ).slice(0, count - 1);
+  return { target, choices: shuffleArray([target, ...distractors], rng) };
+}
+
+// ───────────── Photo puzzle ─────────────
+
+export interface PuzzleGrid {
+  cols: number;
+  rows: number;
+}
+
+/** Difficulty level 2–4 → 4, 6 or 9 pieces. */
+export function puzzleGridForLevel(level: number): PuzzleGrid {
+  if (level <= 2) return { cols: 2, rows: 2 };
+  if (level === 3) return { cols: 3, rows: 2 };
+  return { cols: 3, rows: 3 };
+}
+
+/**
+ * A shuffled puzzle: `order[slot]` is the piece currently lying in that slot.
+ * Never returns the solved arrangement.
+ */
+export function shufflePuzzle(pieceCount: number, rng: RngFn = Math.random): number[] {
+  const solved = Array.from({ length: pieceCount }, (_, i) => i);
+  if (pieceCount < 2) return solved;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const order = shuffleArray(solved, rng);
+    if (!isPuzzleSolved(order)) return order;
+  }
+  // Extremely unlucky shuffles: swap the first two pieces by hand.
+  const order = [...solved];
+  [order[0], order[1]] = [order[1], order[0]];
+  return order;
+}
+
+export function isPuzzleSolved(order: readonly number[]): boolean {
+  return order.every((piece, slot) => piece === slot);
+}
+
+export function swapPuzzleSlots(order: readonly number[], a: number, b: number): number[] {
+  const next = [...order];
+  if (a < 0 || b < 0 || a >= next.length || b >= next.length) return next;
+  [next[a], next[b]] = [next[b], next[a]];
+  return next;
+}

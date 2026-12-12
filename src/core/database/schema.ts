@@ -23,6 +23,14 @@ CREATE TABLE IF NOT EXISTS game_results (
   played_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS artworks (
+  id TEXT PRIMARY KEY NOT NULL,
+  template_id TEXT NOT NULL,
+  data TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS app_settings (
   key TEXT PRIMARY KEY NOT NULL,
   value TEXT NOT NULL

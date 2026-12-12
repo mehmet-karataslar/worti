@@ -1,4 +1,10 @@
-import type { AppSettings, GameStatsSummary, GameType, WordProgress } from '../../types';
+import type {
+  AppSettings,
+  GameStatsSummary,
+  GameType,
+  StoredArtwork,
+  WordProgress,
+} from '../../types';
 
 export interface IWortiDatabase {
   init(): Promise<void>;
@@ -11,6 +17,10 @@ export interface IWortiDatabase {
   getSettings(): Promise<AppSettings>;
   saveSettings(settings: AppSettings): Promise<void>;
   resetAllProgress(): Promise<void>;
+  /** Saved paintings, newest first. Deliberately untouched by resetAllProgress. */
+  listArtworks(): Promise<StoredArtwork[]>;
+  saveArtwork(artwork: StoredArtwork): Promise<void>;
+  deleteArtwork(id: string): Promise<void>;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {

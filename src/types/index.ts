@@ -65,21 +65,44 @@ export interface WordProgress {
   lastSeenAt: number;
 }
 
-export type GameType =
-  | 'balloon_pop'
-  | 'word_adventure'
-  | 'listen_find'
-  | 'guess_sound'
-  | 'match_photos'
-  | 'fruit_basket'
-  | 'count_fruits'
-  | 'letter_hunt'
-  | 'calendar_quiz';
+export const GAME_TYPES = [
+  'balloon_pop',
+  'word_adventure',
+  'listen_find',
+  'guess_sound',
+  'match_photos',
+  'fruit_basket',
+  'count_fruits',
+  'letter_hunt',
+  'calendar_quiz',
+  'color_match',
+  'shadow_match',
+  'photo_puzzle',
+] as const;
+
+export type GameType = (typeof GAME_TYPES)[number];
 
 export interface GameStatsSummary {
   totalRounds: number;
   correctRounds: number;
   byGame: Record<GameType, { total: number; correct: number }>;
+}
+
+/** Fresh zeroed stats; the single source of truth for every storage backend. */
+export function createEmptyGameStats(): GameStatsSummary {
+  const byGame = {} as GameStatsSummary['byGame'];
+  for (const type of GAME_TYPES) byGame[type] = { total: 0, correct: 0 };
+  return { totalRounds: 0, correctRounds: 0, byGame };
+}
+
+/** A saved painting, stored as replayable vector data (no bitmap, no file access). */
+export interface StoredArtwork {
+  id: string;
+  templateId: string;
+  /** JSON-encoded list of drawing actions. */
+  data: string;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export type SpeechEngine = 'device' | 'bundled';

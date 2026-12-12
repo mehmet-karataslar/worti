@@ -98,19 +98,19 @@ describe('githubUpdater', () => {
       percent: 42,
       downloadedBytes: 75_000_000,
       totalBytes: 180_000_000,
-      version: '1.0.4',
+      version: '99.0.0',
     });
 
     expect(useUpdaterStore.getState().phase).toBe('downloading');
     expect(useUpdaterStore.getState().downloadProgress.percent).toBe(42);
-    expect(useUpdaterStore.getState().downloadingVersion).toBe('1.0.4');
+    expect(useUpdaterStore.getState().downloadingVersion).toBe('99.0.0');
 
     useUpdaterStore.getState().applyNativeEvent({
       state: 'ready_to_install',
       percent: 100,
       downloadedBytes: 180_000_000,
       totalBytes: 180_000_000,
-      version: '1.0.4',
+      version: '99.0.0',
     });
 
     expect(useUpdaterStore.getState().phase).toBe('ready_to_install');
@@ -121,7 +121,7 @@ describe('githubUpdater', () => {
       percent: 100,
       downloadedBytes: 180_000_000,
       totalBytes: 180_000_000,
-      version: '1.0.4',
+      version: '99.0.0',
     });
 
     expect(useUpdaterStore.getState().phase).toBe('installer_opened');

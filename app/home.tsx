@@ -1,20 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BottomNavBar, CategoryCard, ParentGateModal } from '../src/components';
-import { WortiMascot, type MascotMood } from '../src/components/games';
-import { getCategories, getWordsByCategory } from '../src/core/content/repository';
-import {
-  getIdleNudge,
-  getTapChatLine,
-  normalizeChildName,
-} from '../src/features/companion';
+import { BottomNavBar, ParentGateModal } from '../src/components';
+import { PlaygroundBackdrop, WortiMascot, type MascotMood } from '../src/components/games';
+import { WorldIsland } from '../src/components/world';
+import { formatGermanDisplay, getWordsByCategory } from '../src/core/content/repository';
+import { getIdleNudge, getTapChatLine, normalizeChildName } from '../src/features/companion';
+import { BreakReminder, sayGerman, sayGuide } from '../src/features/guide';
+import { starsForProgress, WORLDS, type World } from '../src/features/worlds';
 import { useResponsiveLayout } from '../src/hooks/useResponsiveLayout';
 import { useAppStore } from '../src/stores/useAppStore';
 import { Colors, Radii, Shadows, Spacing } from '../src/theme';
-import type { Category } from '../src/types';
 
 const BRAND_LETTERS = [
   { char: 'w', color: Colors.blue },
@@ -24,17 +22,41 @@ const BRAND_LETTERS = [
   { char: 'i', color: Colors.pink },
 ];
 
+/** Screens that live in the bottom bar are swapped in, not stacked. */
+const TAB_ROUTES = new Set(['/games', '/atelier']);
+
+const breakReminder = new BreakReminder();
+
+function PathDots({ mirrored }: { mirrored: boolean }) {
+  const spots: Array<[number, number]> = [
+    [0.1, 0.56],
+    [0.38, 0.72],
+    [0.66, 0.9],
+  ];
+  return (
+    <View pointerEvents="none" style={styles.pathArea}>
+      {spots.map(([x, y], idx) => (
+        <View
+          key={idx}
+          style={[
+            styles.pathDot,
+            { top: `${y * 100}%` },
+            mirrored ? { right: `${x * 100}%` } : { left: `${x * 100}%` },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const layout = useResponsiveLayout();
-  const categories = useMemo(() => getCategories(), []);
   const initialized = useAppStore((s) => s.initialized);
   const settings = useAppStore((s) => s.settings);
   const progressMap = useAppStore((s) => s.progressMap);
-  const currentlyPlayingTag = useAppStore((s) => s.currentlyPlayingTag);
   const welcomeGreeting = useAppStore((s) => s.welcomeGreeting);
   const hasSpokenSessionWelcome = useAppStore((s) => s.hasSpokenSessionWelcome);
-  const playCategoryAudio = useAppStore((s) => s.playCategoryAudio);
   const speakCompanionLine = useAppStore((s) => s.speakCompanionLine);
   const markSessionWelcomeSpoken = useAppStore((s) => s.markSessionWelcomeSpoken);
   const [gateVisible, setGateVisible] = useState(false);
@@ -45,6 +67,7 @@ export default function HomeScreen() {
   const [mascotMood, setMascotMood] = useState<MascotMood>('happy');
   const [interactionTick, setInteractionTick] = useState(0);
   const nudgeSpokenVisitRef = useRef(false);
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeSpeech = speechText ?? welcomeGreeting;
 
@@ -58,6 +81,31 @@ export default function HomeScreen() {
     }, 450);
     return () => clearTimeout(timer);
   }, [initialized, hasSpokenSessionWelcome, welcomeGreeting, markSessionWelcomeSpoken, speakCompanionLine]);
+
+  // Time spent with the app in the background counts as a break.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') breakReminder.noteBack();
+      else breakReminder.noteAway();
+    });
+    return () => sub.remove();
+  }, []);
+
+  // Back on the map after a long stretch of play: gently offer a pause (never enforce one).
+  useFocusEffect(
+    useCallback(() => {
+      if (!useAppStore.getState().hasSpokenSessionWelcome) return undefined;
+      const timer = setTimeout(() => {
+        if (!breakReminder.shouldSuggestBreak()) return;
+        const line = sayGuide('breakTime', { priority: 'ambient', minGapMs: 0 });
+        if (line) {
+          setSpeechText(line);
+          setMascotMood('listening');
+        }
+      }, 900);
+      return () => clearTimeout(timer);
+    }, []),
+  );
 
   // Gentle 35-second idle nudge while Home is focused (once per visit)
   useFocusEffect(
@@ -76,6 +124,13 @@ export default function HomeScreen() {
     }, [childName, interactionTick, speakCompanionLine]),
   );
 
+  useEffect(
+    () => () => {
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
+    },
+    [],
+  );
+
   const handleMascotPress = () => {
     setInteractionTick((t) => t + 1);
     const line = getTapChatLine(childName, tapIndex);
@@ -85,58 +140,106 @@ export default function HomeScreen() {
     void speakCompanionLine(line, `hivda-tap:${tapIndex}`);
   };
 
-  const exploredByCategory = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const cat of categories) {
-      const catWords = getWordsByCategory(cat.id);
-      let seen = 0;
-      for (const w of catWords) {
-        if (progressMap[w.id]) seen += 1;
+  /** Stars per vocabulary world, from how many of its words were explored. */
+  const worldStars = useMemo(() => {
+    const stars: Record<string, number | null> = {};
+    for (const world of WORLDS) {
+      if (!world.categoryIds) {
+        stars[world.id] = null;
+        continue;
       }
-      counts[cat.id] = seen;
+      let total = 0;
+      let explored = 0;
+      for (const catId of world.categoryIds) {
+        for (const word of getWordsByCategory(catId)) {
+          total += 1;
+          if (progressMap[word.id]) explored += 1;
+        }
+      }
+      stars[world.id] = starsForProgress(explored, total);
     }
-    return counts;
-  }, [categories, progressMap]);
+    return stars;
+  }, [progressMap]);
 
-  const handleCategoryPress = (category: Category) => {
-    setInteractionTick((t) => t + 1);
-    void playCategoryAudio(category.id);
-    setTimeout(() => {
-      router.push(`/category/${category.id}`);
-    }, 280);
-  };
+  const handleWorldPress = useCallback(
+    (world: World) => {
+      setInteractionTick((t) => t + 1);
+      const name = formatGermanDisplay(world.german);
+      setSpeechText(`${name}!`);
+      setMascotMood('celebrate');
+      // Vocabulary worlds tell their story on arrival; the others just get announced.
+      if (!world.categoryIds) sayGerman(name, undefined, `world:${world.id}`);
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
+      navTimerRef.current = setTimeout(() => {
+        if (world.route) {
+          if (TAB_ROUTES.has(world.route)) router.replace(world.route as never);
+          else router.push(world.route as never);
+        } else {
+          router.push(`/world/${world.id}` as never);
+        }
+      }, 260);
+    },
+    [router],
+  );
 
   const inlineHeader = layout.width >= 900;
+  const gridMap = layout.width >= 700;
+  const islandSize = layout.isCompactMobile ? 112 : layout.isMobile ? 126 : 140;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View
-        style={[
-          styles.headerShell,
-          { maxWidth: layout.containerMaxWidth, paddingHorizontal: layout.horizontalPadding },
-        ]}
-      >
-        <View style={styles.header}>
-          <View>
-            <View style={styles.brandRow}>
-              {BRAND_LETTERS.map((item, index) => (
-                <Text
-                  key={index}
-                  style={[
-                    styles.brandLetter,
-                    layout.isCompactMobile && styles.brandLetterCompact,
-                    { color: item.color },
-                  ]}
-                >
-                  {item.char}
-                </Text>
-              ))}
+    <PlaygroundBackdrop variant="sky">
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <View
+          style={[
+            styles.headerShell,
+            { maxWidth: layout.containerMaxWidth, paddingHorizontal: layout.horizontalPadding },
+          ]}
+        >
+          <View style={styles.header}>
+            <View>
+              <View style={styles.brandRow}>
+                {BRAND_LETTERS.map((item, index) => (
+                  <Text
+                    key={index}
+                    style={[
+                      styles.brandLetter,
+                      layout.isCompactMobile && styles.brandLetterCompact,
+                      { color: item.color },
+                    ]}
+                  >
+                    {item.char}
+                  </Text>
+                ))}
+              </View>
+              <Text style={styles.tagline}>Entdecke deine Welt.</Text>
             </View>
-            <Text style={styles.tagline}>Entdecke deine Welt.</Text>
+
+            {inlineHeader && (
+              <View style={styles.mascotInlineWrap}>
+                <WortiMascot
+                  mood={mascotMood}
+                  size="sm"
+                  speech={activeSpeech}
+                  onPress={handleMascotPress}
+                />
+              </View>
+            )}
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Elternbereich"
+              onPress={() => {
+                setInteractionTick((t) => t + 1);
+                setGateVisible(true);
+              }}
+              style={({ pressed }) => [styles.parentBtn, pressed && styles.pressed]}
+            >
+              <Ionicons name="settings-outline" size={22} color={Colors.textSecondary} />
+            </Pressable>
           </View>
 
-          {inlineHeader && (
-            <View style={styles.mascotInlineWrap}>
+          {!inlineHeader && (
+            <View style={styles.mascotBannerWrap}>
               <WortiMascot
                 mood={mascotMood}
                 size="sm"
@@ -145,148 +248,72 @@ export default function HomeScreen() {
               />
             </View>
           )}
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Elternbereich"
-            onPress={() => {
-              setInteractionTick((t) => t + 1);
-              setGateVisible(true);
-            }}
-            style={({ pressed }) => [styles.parentBtn, pressed && styles.pressed]}
-          >
-            <Ionicons name="settings-outline" size={22} color={Colors.textSecondary} />
-          </Pressable>
         </View>
 
-        {!inlineHeader && (
-          <View style={styles.mascotBannerWrap}>
-            <WortiMascot
-              mood={mascotMood}
-              size="sm"
-              speech={activeSpeech}
-              onPress={handleMascotPress}
-            />
-          </View>
-        )}
-      </View>
+        {/* The adventure map: every island is a world to explore, in any order. */}
+        <ScrollView
+          style={styles.mapScroll}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.mapContent,
+            { maxWidth: layout.containerMaxWidth, paddingHorizontal: layout.horizontalPadding },
+          ]}
+        >
+          {gridMap ? (
+            <View style={styles.mapGrid}>
+              {WORLDS.map((world, index) => (
+                <WorldIsland
+                  key={world.id}
+                  world={world}
+                  stars={worldStars[world.id]}
+                  size={islandSize}
+                  index={index}
+                  onPress={() => handleWorldPress(world)}
+                />
+              ))}
+            </View>
+          ) : (
+            WORLDS.map((world, index) => {
+              const onRight = index % 2 === 1;
+              const isLast = index === WORLDS.length - 1;
+              return (
+                <View
+                  key={world.id}
+                  style={[styles.mapRow, index > 0 && { marginTop: -Math.round(islandSize * 0.2) }]}
+                >
+                  {onRight ? isLast ? <View style={styles.pathArea} /> : <PathDots mirrored /> : null}
+                  <WorldIsland
+                    world={world}
+                    stars={worldStars[world.id]}
+                    size={islandSize}
+                    index={index}
+                    onPress={() => handleWorldPress(world)}
+                  />
+                  {onRight ? null : isLast ? <View style={styles.pathArea} /> : <PathDots mirrored={false} />}
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
 
-      <FlatList
-        key={`cat-grid-${layout.categoryColumns}`}
-        data={categories}
-        keyExtractor={(item) => item.id}
-        numColumns={layout.categoryColumns}
-        style={styles.listFlex}
-        contentContainerStyle={[
-          styles.listContent,
-          {
-            maxWidth: layout.containerMaxWidth,
-            paddingHorizontal: layout.horizontalPadding,
-            gap: layout.gridGap,
-          },
-        ]}
-        columnWrapperStyle={
-          layout.categoryColumns > 1 ? { gap: layout.gridGap } : undefined
-        }
-        showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
-          <View style={styles.studioRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Das Alphabet lernen"
-              onPress={() => router.push('/alphabet' as never)}
-              style={({ pressed }) => [
-                styles.studioCard,
-                { backgroundColor: Colors.purple },
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.studioBadgeCircle}>
-                <Text style={[styles.studioBadgeText, { color: Colors.purple }]}>ABC</Text>
-              </View>
-              <View style={styles.studioTextCol}>
-                <Text style={styles.studioTitle}>Das Alphabet</Text>
-                <Text style={styles.studioSub} numberOfLines={2}>
-                  30 Buchstaben • Hören & Schreiben
-                </Text>
-              </View>
-              <Ionicons name="arrow-forward-circle" size={28} color="#FFFFFF" />
-            </Pressable>
+        <BottomNavBar activeTab="discover" />
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Die Zahlen mit Früchten lernen"
-              onPress={() => router.push('/numbers' as never)}
-              style={({ pressed }) => [
-                styles.studioCard,
-                { backgroundColor: Colors.orange },
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.studioBadgeCircle}>
-                <Text style={[styles.studioBadgeText, { color: Colors.orange }]}>123</Text>
-              </View>
-              <View style={styles.studioTextCol}>
-                <Text style={styles.studioTitle}>Die Zahlen</Text>
-                <Text style={styles.studioSub} numberOfLines={2}>
-                  0–20 • Mit Früchten zählen
-                </Text>
-              </View>
-              <Ionicons name="arrow-forward-circle" size={28} color="#FFFFFF" />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tage, Wochen und Monate lernen"
-              onPress={() => router.push('/calendar' as never)}
-              style={({ pressed }) => [
-                styles.studioCard,
-                { backgroundColor: Colors.green },
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.studioBadgeCircle}>
-                <Ionicons name="calendar" size={24} color={Colors.green} />
-              </View>
-              <View style={styles.studioTextCol}>
-                <Text style={styles.studioTitle}>Tage &amp; Monate</Text>
-                <Text style={styles.studioSub} numberOfLines={2}>
-                  7 Tage • Wochen • 12 Monate
-                </Text>
-              </View>
-              <Ionicons name="arrow-forward-circle" size={28} color="#FFFFFF" />
-            </Pressable>
-          </View>
-        }
-        renderItem={({ item }) => (
-          <CategoryCard
-            category={item}
-            cardWidth={layout.categoryCardWidth}
-            exploredCount={exploredByCategory[item.id] ?? 0}
-            isPlaying={currentlyPlayingTag === `cat:${item.id}`}
-            onPress={() => handleCategoryPress(item)}
-          />
-        )}
-      />
-
-      <BottomNavBar activeTab="discover" />
-
-      <ParentGateModal
-        visible={gateVisible}
-        onClose={() => setGateVisible(false)}
-        onSuccess={() => {
-          setGateVisible(false);
-          router.push('/settings');
-        }}
-      />
-    </SafeAreaView>
+        <ParentGateModal
+          visible={gateVisible}
+          onClose={() => setGateVisible(false)}
+          onSuccess={() => {
+            setGateVisible(false);
+            router.push('/settings');
+          }}
+        />
+      </SafeAreaView>
+    </PlaygroundBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   headerShell: {
     width: '100%',
@@ -342,58 +369,38 @@ const styles = StyleSheet.create({
     maxWidth: 480,
     alignItems: 'center',
   },
-  listFlex: {
+  mapScroll: {
     flex: 1,
   },
-  listContent: {
+  mapContent: {
     width: '100%',
     alignSelf: 'center',
-    paddingTop: Spacing.xs,
-    paddingBottom: Spacing.xl,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xxl,
   },
-  studioRow: {
+  mapGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.sm,
-    marginBottom: Spacing.xs,
-  },
-  studioCard: {
-    flex: 1,
-    minWidth: 210,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: Radii.xl,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
-    ...Shadows.card,
-  },
-  studioBadgeCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
     justifyContent: 'center',
+    columnGap: Spacing.xl,
+    rowGap: Spacing.lg,
+    paddingTop: Spacing.md,
   },
-  studioBadgeText: {
-    fontSize: 16,
-    fontWeight: '900',
+  mapRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    paddingHorizontal: '4%',
   },
-  studioTextCol: {
+  pathArea: {
     flex: 1,
   },
-  studioTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  studioSub: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: 'rgba(255,255,255,0.92)',
-    marginTop: 2,
+  pathDot: {
+    position: 'absolute',
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderColor: '#CFE2F3',
   },
 });

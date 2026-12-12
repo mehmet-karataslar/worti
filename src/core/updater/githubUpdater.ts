@@ -1,16 +1,16 @@
 import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 
-export const APP_VERSION = '1.0.3';
+export const APP_VERSION = '1.0.4';
 export const GITHUB_OWNER = 'mehmet-karataslar';
 export const GITHUB_REPO = 'worti';
 export const GITHUB_RELEASES_LATEST_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 export const GITHUB_VERSION_JSON_URL = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/version.json`;
 
 export const CURRENT_RELEASE_NOTES: string[] = [
-  'Yeni Günler, Haftalar & Aylar Modülü (Tage, Wochen & Monate) ve etkileşimli Kalender-Spiel',
-  'Hivda için Almanca sesli arkadaş: karşılama, özlem mesajları, övgü ve tebrik cümleleri',
-  'Gerçek arka plan APK indiricisi: Ayarlar sayfasından veya uygulamadan çıkılsa bile indirme sürer',
-  'Ebeveyn ayarlarında Çocuk Profili düzenleme ve her ekranda canlı indirme durumu çubuğu',
+  'Yeni Macera Haritası: Alfabe Ormanı, Sayılar Adası, Hayvanlar Dünyası ve diğer dünyalar; her dünyada küçük hikâyeler ve görevler',
+  'Yeni Mal-Atelier (Boyama Atölyesi): 15 hikâye sayfası dahil 44 boyama şablonu, serbest çizim, fırça, silgi, geri alma ve yerel galeri',
+  'Hivda\'ya adıyla seslenen Almanca sesli rehber: renk adları, övgüler ve boyama sonunda sesli Ja / Nein seçimi',
+  '3 yeni oyun: Farben-Blumen (sürükle-bırak renk eşleştirme), Schatten-Rätsel (gölge bulmaca) ve Foto-Puzzle',
 ];
 
 export type UpdateStatus = 'up_to_date' | 'update_available';

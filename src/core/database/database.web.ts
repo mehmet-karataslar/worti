@@ -1,7 +1,15 @@
-import type { AppSettings, GameStatsSummary, GameType, WordProgress } from '../../types';
+import { createEmptyGameStats } from '../../types';
+import type {
+  AppSettings,
+  GameStatsSummary,
+  GameType,
+  StoredArtwork,
+  WordProgress,
+} from '../../types';
 import { DEFAULT_SETTINGS, type IWortiDatabase } from './types';
 
 const STORAGE_KEY = 'worti_db_v1';
+const ARTWORKS_KEY = 'worti_artworks_v1';
 
 interface WebDbPayload {
   favorites: string[];
@@ -128,21 +136,7 @@ class WebWortiDatabase implements IWortiDatabase {
 
   async getGameStats(): Promise<GameStatsSummary> {
     const data = this.read();
-    const summary: GameStatsSummary = {
-      totalRounds: 0,
-      correctRounds: 0,
-      byGame: {
-        balloon_pop: { total: 0, correct: 0 },
-        word_adventure: { total: 0, correct: 0 },
-        listen_find: { total: 0, correct: 0 },
-        guess_sound: { total: 0, correct: 0 },
-        match_photos: { total: 0, correct: 0 },
-        fruit_basket: { total: 0, correct: 0 },
-        count_fruits: { total: 0, correct: 0 },
-        letter_hunt: { total: 0, correct: 0 },
-        calendar_quiz: { total: 0, correct: 0 },
-      },
-    };
+    const summary: GameStatsSummary = createEmptyGameStats();
     for (const r of data.gameResults) {
       summary.totalRounds += 1;
       if (r.correct) summary.correctRounds += 1;
@@ -173,6 +167,46 @@ class WebWortiDatabase implements IWortiDatabase {
       gameResults: [],
       settings: data.settings,
     });
+  }
+
+  private artworksFallback: StoredArtwork[] = [];
+
+  private readArtworks(): StoredArtwork[] {
+    try {
+      if (typeof globalThis !== 'undefined' && 'localStorage' in globalThis && globalThis.localStorage) {
+        const raw = globalThis.localStorage.getItem(ARTWORKS_KEY);
+        if (!raw) return [];
+        const parsed: unknown = JSON.parse(raw);
+        return Array.isArray(parsed) ? (parsed as StoredArtwork[]) : [];
+      }
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+    return this.artworksFallback;
+  }
+
+  private writeArtworks(list: StoredArtwork[]): void {
+    this.artworksFallback = list;
+    try {
+      if (typeof globalThis !== 'undefined' && 'localStorage' in globalThis && globalThis.localStorage) {
+        globalThis.localStorage.setItem(ARTWORKS_KEY, JSON.stringify(list));
+      }
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
+  async listArtworks(): Promise<StoredArtwork[]> {
+    return [...this.readArtworks()].sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  async saveArtwork(artwork: StoredArtwork): Promise<void> {
+    const rest = this.readArtworks().filter((a) => a.id !== artwork.id);
+    this.writeArtworks([{ ...artwork }, ...rest]);
+  }
+
+  async deleteArtwork(id: string): Promise<void> {
+    this.writeArtworks(this.readArtworks().filter((a) => a.id !== id));
   }
 }
 

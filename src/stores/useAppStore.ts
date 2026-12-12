@@ -5,6 +5,7 @@ import {
   getCategoryById,
   getCategoryMedia,
   getInstructionAudio,
+  getWordById,
   getWordMedia,
   type InstructionKey,
 } from '../core/content/repository';
@@ -16,6 +17,7 @@ import {
   getWelcomeGreeting,
   normalizeChildName,
 } from '../features/companion';
+import { createEmptyGameStats } from '../types';
 import type { AppSettings, GameStatsSummary, GameType, Word, WordProgress } from '../types';
 
 const INSTRUCTION_TEXT: Partial<Record<InstructionKey, string>> = {
@@ -63,21 +65,7 @@ interface AppState {
   resetProgress: () => Promise<void>;
 }
 
-const EMPTY_GAME_STATS: GameStatsSummary = {
-  totalRounds: 0,
-  correctRounds: 0,
-  byGame: {
-    balloon_pop: { total: 0, correct: 0 },
-    word_adventure: { total: 0, correct: 0 },
-    listen_find: { total: 0, correct: 0 },
-    guess_sound: { total: 0, correct: 0 },
-    match_photos: { total: 0, correct: 0 },
-    fruit_basket: { total: 0, correct: 0 },
-    count_fruits: { total: 0, correct: 0 },
-    letter_hunt: { total: 0, correct: 0 },
-    calendar_quiz: { total: 0, correct: 0 },
-  },
-};
+const EMPTY_GAME_STATS: GameStatsSummary = createEmptyGameStats();
 
 let audioListenerBound = false;
 
@@ -264,7 +252,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   recordGameOutcome: async (gameType, targetWordId, categoryId, correct) => {
     await database.recordGameResult(gameType, targetWordId, categoryId, correct);
-    if (correct) {
+    // Only real vocabulary counts as learned words (some games use picture ids instead).
+    if (correct && getWordById(targetWordId)) {
       const updated = await database.recordWordExposure(targetWordId, 'game_correct');
       set((state) => ({
         progressMap: { ...state.progressMap, [targetWordId]: updated },
