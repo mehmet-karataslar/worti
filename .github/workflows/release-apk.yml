@@ -53,8 +53,31 @@ jobs:
         env:
           EXPO_NO_TELEMETRY: '1'
         run: |
+          set -o pipefail
           cd android
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon 2>&1 | tee ../gradle-build.log
+
+      # Job logs need a GitHub sign-in, annotations do not: surface the reason
+      # of a failed build where it can be read from the run page and the API.
+      - name: Report build failure
+        if: failure()
+        run: |
+          node -e '
+            const fs = require("fs");
+            const enc = (s) => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+            if (!fs.existsSync("gradle-build.log")) {
+              console.log("::error title=Build failed::No Gradle log was written.");
+              process.exit(0);
+            }
+            const lines = fs.readFileSync("gradle-build.log", "utf8").split(/\r?\n/);
+            const at = lines.findIndex((l) => l.includes("What went wrong"));
+            if (at >= 0) {
+              const why = lines.slice(at, at + 40).join("\n").slice(0, 6000);
+              console.log("::error title=Gradle - what went wrong::" + enc(why));
+            }
+            const tail = lines.slice(-60).join("\n").slice(-6000);
+            console.log("::notice title=Gradle log (last lines)::" + enc(tail));
+          '
 
       - name: Prepare release asset and changelog
         run: |
